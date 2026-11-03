@@ -2,10 +2,16 @@ package systemd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/godbus/dbus/v5"
 )
+
+// ErrUnitNotLoaded reports that systemd has no such unit, usually because it
+// was never loaded or has already been garbage-collected. Stopping such a unit
+// is not a failure: there is nothing left to stop.
+var ErrUnitNotLoaded = errors.New("unit not loaded")
 
 const (
 	managerService   = "org.freedesktop.systemd1"
@@ -146,7 +152,7 @@ func (c *DBusClient) StopUnit(ctx context.Context, name string) error {
 	call := c.conn.Object(managerService, managerPath).
 		CallWithContext(ctx, managerInterface+".StopUnit", 0, name, "replace")
 	if call.Err != nil {
-		return fmt.Errorf("stop unit %q: %w", name, call.Err)
+		return fmt.Errorf("stop unit %q: %w", name, unitError(name, call.Err))
 	}
 
 	if err := call.Store(&ignored); err != nil {
@@ -154,6 +160,22 @@ func (c *DBusClient) StopUnit(ctx context.Context, name string) error {
 	}
 
 	return nil
+}
+
+// unitError maps systemd's "no such unit" replies onto ErrUnitNotLoaded so a
+// caller can tell "already gone" from "could not stop".
+func unitError(name string, err error) error {
+	var dbusErr dbus.Error
+	if !errors.As(err, &dbusErr) {
+		return err
+	}
+
+	switch dbusErr.Name {
+	case "org.freedesktop.systemd1.NoSuchUnit", "org.freedesktop.systemd1.LoadFailed":
+		return fmt.Errorf("%w: %s", ErrUnitNotLoaded, name)
+	default:
+		return err
+	}
 }
 
 func (c *DBusClient) GetUnit(ctx context.Context, name string) (Unit, error) {

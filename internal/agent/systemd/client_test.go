@@ -3,6 +3,7 @@ package systemd
 import (
 	"bufio"
 	"context"
+	"errors"
 	"os/exec"
 	"strings"
 	"sync"
@@ -255,4 +256,25 @@ func connectTestBus(t *testing.T, address string) *dbus.Conn {
 	}
 
 	return connection
+}
+
+// systemd's "no such unit" reply maps onto ErrUnitNotLoaded.
+//
+// The executor distinguishes "already gone" from "could not stop"; without the
+// mapping a unit that a reboot unloaded fails the stop forever.
+func TestUnitErrorMapsAMissingUnit(t *testing.T) {
+	for _, name := range []string{
+		"org.freedesktop.systemd1.NoSuchUnit",
+		"org.freedesktop.systemd1.LoadFailed",
+	} {
+		err := unitError("k8slab-vm-a.service", dbus.Error{Name: name})
+		if !errors.Is(err, ErrUnitNotLoaded) {
+			t.Errorf("%s: unitError() = %v, want ErrUnitNotLoaded", name, err)
+		}
+	}
+
+	other := dbus.Error{Name: "org.freedesktop.systemd1.UnitMasked"}
+	if err := unitError("k8slab-vm-a.service", other); errors.Is(err, ErrUnitNotLoaded) {
+		t.Errorf("a masked unit must not read as not-loaded: %v", err)
+	}
 }
