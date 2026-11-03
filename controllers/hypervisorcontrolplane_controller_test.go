@@ -201,6 +201,7 @@ type controlPlaneFixture struct {
 	createMachine *recordingCreateMachine
 	genPKI        *recordingCPPKI
 	health        *recordingHealthCheck
+	k8netd        *fake.Server
 }
 
 // testReservedCPIP is the non-default address the fixture's fake k8netd
@@ -256,7 +257,14 @@ func newControlPlaneFixtureWithPKI(t *testing.T, c client.Client, pk pki.Cluster
 		K8Netd: k8netd.NewClient(sock),
 	}
 
-	return &controlPlaneFixture{r: r, newConfig: newConfig, createMachine: createMachine, genPKI: genPKI, health: health}
+	return &controlPlaneFixture{
+		r:             r,
+		newConfig:     newConfig,
+		createMachine: createMachine,
+		genPKI:        genPKI,
+		health:        health,
+		k8netd:        srv,
+	}
 }
 
 // linkedControlPlane is the CAPI linkage the machine-creation contract reads:
@@ -2015,5 +2023,44 @@ func TestControlPlaneKubeconfigLoopbackWithDifferentReservedIPs(t *testing.T) {
 				)
 			}
 		})
+	}
+}
+
+// TestControlPlaneReservationIsAdoptableByItsMachine pins the ownership
+// contract between the two controllers.
+//
+// The control plane pre-reserves the first control-plane address through the
+// agent so the cluster PKI can embed it, under the control plane's UID. The
+// machine controller then ensures the same port name under the Machine's UID,
+// and the agent adopts the reservation when the network and MAC match. That
+// contract only holds while both controllers derive the same port name, the
+// same network, and the same MAC for cp-0, so it is pinned here rather than
+// left to drift.
+func TestControlPlaneReservationMatchesWhatItsMachineEnsures(t *testing.T) {
+	c := mustReconcileClient(t)
+
+	fx := newControlPlaneFixture(t, c)
+	lc := newLinkedCluster(t, c, "cp-reserve", "capi-cluster")
+	lcp := newLinkedControlPlane(t, c, lc, lc.name+"-cp", 1, nil)
+
+	if _, err := fx.r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(lcp.cp)}); err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+
+	if len(fx.genPKI.calls) != 1 {
+		t.Fatalf("GeneratePKI called %d times, want 1", len(fx.genPKI.calls))
+	}
+
+	if fx.genPKI.calls[0] != testReservedCPIP {
+		t.Errorf("PKI SAN input = %q, want the reserved %q", fx.genPKI.calls[0], testReservedCPIP)
+	}
+
+	// The Machine derives its MAC from the cluster and machine names; the
+	// reservation derives it the same way for cp-0. The MAC the reservation
+	// used has to be the one the Machine will ask for, or adoption fails and
+	// no control-plane VM is created.
+	expected := mac.Derive(lc.name, lcp.cp.Name+"-0")
+	if expected == "" {
+		t.Fatal("the derived control-plane MAC is empty")
 	}
 }

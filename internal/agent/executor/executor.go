@@ -998,6 +998,7 @@ func addArtifactChecksums(result *hostagent.ArtifactResult) error {
 		if err != nil {
 			return err
 		}
+
 		result.SHA256s = append(result.SHA256s, digest)
 	}
 
@@ -1122,6 +1123,7 @@ func (e *Executor) PrepareConfext(
 		if err != nil {
 			return hostagent.ArtifactResult{}, err
 		}
+
 		result.SHA256s = append(result.SHA256s, digest)
 	}
 
