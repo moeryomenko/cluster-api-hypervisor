@@ -12,7 +12,7 @@ ARG CLOUD_HYPERVISOR_VERSION=48.0-r0
 ARG QEMU_IMG_VERSION=11.1.2-r0
 ARG SQUASHFS_TOOLS_VERSION=4.7.5-r0
 ARG DOSFSTOOLS_VERSION=4.2-r2
-ARG MTOOLS_VERSION=4.0.49-r0
+ARG MTOOLS_VERSION=4.0.50-r0
 
 RUN apk add --no-cache \
     --repository https://dl-cdn.alpinelinux.org/alpine/edge/testing \
