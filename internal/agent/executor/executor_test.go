@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/moeryomenko/cluster-api-hypervisor/internal/agent/artifact"
@@ -96,6 +97,7 @@ type fakeSystemd struct {
 	units   map[string]systemd.Unit
 	stopped []string
 	start   func(string) error
+	stopErr error
 }
 
 func (*fakeSystemd) Reload(context.Context) error                    { return nil }
@@ -118,7 +120,7 @@ func (f *fakeSystemd) StopUnit(_ context.Context, name string) error {
 	f.stopped = append(f.stopped, name)
 	delete(f.units, name)
 
-	return nil
+	return f.stopErr
 }
 
 func (f *fakeSystemd) GetUnit(_ context.Context, name string) (systemd.Unit, error) {
@@ -1325,5 +1327,67 @@ func TestGetVMDeniesNodeMismatch(t *testing.T) {
 	_, err := executor.GetVM(context.Background(), mutation().Owner)
 	if !errors.Is(err, hostagent.ErrUnauthorized) {
 		t.Fatalf("GetVM() error=%v, want unauthorized", err)
+	}
+}
+
+// An owner that never recorded a VM still holds its port reservation.
+//
+// Provisioning that fails before the VM is recorded leaves a
+// network_resources row behind. DeleteVM used to return early on the missing
+// vms row, so the reservation survived forever and the provider refused that
+// port name to every later cluster with
+// `port "<name>" is owned by "<uid>"`.
+func TestDeleteVMReleasesTheReservationOfAnOwnerWithoutAVM(t *testing.T) {
+	executor, _, store := testExecutor(t)
+	network := &fakeNetwork{}
+	executor.Network = network
+
+	m := mutation()
+	seedNetworkResource(t, store, m)
+
+	if err := executor.DeleteVM(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.GetNetworkResource(m.Owner.InstallationID, m.Owner.UID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("reservation survived DeleteVM: %v", err)
+	}
+
+	// DeletePort releases the address, detaches the NIC, and removes the
+	// reservation; the reservation removal is the part that unblocks the port
+	// name.
+	if !slices.Contains(network.calls, "DeletePort") {
+		t.Fatalf("network calls = %#v, want DeletePort", network.calls)
+	}
+}
+
+// A unit systemd no longer knows about is already stopped, not a failure.
+//
+// A reboot reloads transient units. Failing there recorded StopVM as failed,
+// and every later release for that owner replayed
+// `prior StopVM failed: stop unit ...: Unit ... not loaded`, so the
+// reservation could never be released.
+func TestStopVMTreatsAMissingUnitAsAlreadyStopped(t *testing.T) {
+	executor, systemdClient, store := testExecutor(t)
+	systemdClient.stopErr = fmt.Errorf("stop unit %q: %w", "k8slab-vm-machine-a.service", systemd.ErrUnitNotLoaded)
+
+	if err := store.UpsertVM(inventory.VM{
+		InstallationID: "install-a",
+		OwnerUID:       "machine-a",
+		NodeID:         "node-a",
+		Unit:           "k8slab-vm-machine-a.service",
+		Disk:           filepath.Join(t.TempDir(), "machine-a-root.qcow2"),
+		APISocket:      filepath.Join(t.TempDir(), "machine-a-api.sock"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := executor.StopVM(context.Background(), mutation()); err != nil {
+		t.Fatalf("StopVM() = %v, want nil for a missing unit", err)
+	}
+
+	// The success must be recorded, or the next call replays a failure.
+	if err := executor.StopVM(context.Background(), mutation()); err != nil {
+		t.Fatalf("second StopVM() = %v, want the recorded success", err)
 	}
 }

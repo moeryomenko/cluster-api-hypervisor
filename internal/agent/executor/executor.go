@@ -441,8 +441,15 @@ func (e *Executor) StopVM(ctx context.Context, mutation hostagent.Mutation) erro
 	}
 
 	if err := e.Systemd.StopUnit(ctx, vm.Unit); err != nil {
-		_ = e.complete(mutation, "StopVM", operation.RequestHash, inventory.OperationFailed, "", err.Error())
-		return fmt.Errorf("stop owned VM unit: %w", err)
+		// A unit systemd no longer knows about is already stopped: a reboot
+		// reloads transient units, and a previous stop may already have
+		// released it. Failing here would remember the operation as failed,
+		// and every later release for this owner would replay that failure
+		// (`prior StopVM failed`) forever.
+		if !errors.Is(err, systemd.ErrUnitNotLoaded) {
+			_ = e.complete(mutation, "StopVM", operation.RequestHash, inventory.OperationFailed, "", err.Error())
+			return fmt.Errorf("stop owned VM unit: %w", err)
+		}
 	}
 
 	return e.complete(mutation, "StopVM", operation.RequestHash, inventory.OperationCompleted, "stopped", "")
@@ -459,7 +466,12 @@ func (e *Executor) DeleteVM(ctx context.Context, mutation hostagent.Mutation) er
 
 	vm, err := e.Store.GetVM(mutation.Owner.InstallationID, mutation.Owner.UID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil
+		// The owner never recorded a VM — provisioning failed before that
+		// step — but it can still hold a port reservation. Returning here
+		// would leave the reservation behind for good: the provider then
+		// refuses that port name to every later cluster, reporting it as
+		// `owned by <uid>` with no way to release it.
+		return e.DeletePort(ctx, mutation)
 	}
 
 	if err != nil {
