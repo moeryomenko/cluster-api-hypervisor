@@ -878,16 +878,21 @@ func TestEnsurePortReplaysPersistedResourceWithoutNetworkMutation(t *testing.T) 
 	}
 }
 
-func TestEnsurePortRejectsForeignOwnerWithoutNetworkMutation(t *testing.T) {
+// A reservation held for another owner is adopted when the identity matches.
+//
+// The control plane pre-reserves its first address so the cluster PKI can
+// embed it, and the Machine that boots that control plane then ensures the same
+// port name under its own UID. The agent must hand the reservation over: the
+// port, network, and MAC are the identity, and they match exactly.
+func TestEnsurePortAdoptsAMatchingReservationOfAnotherOwner(t *testing.T) {
 	executor, _, store := testExecutor(t)
 	network := &fakeNetwork{}
 	executor.Network = network
-	stored := mutation()
 
 	resource := inventory.NetworkResource{
-		InstallationID: stored.Owner.InstallationID,
-		OwnerUID:       stored.Owner.UID,
-		NodeID:         stored.Owner.NodeID,
+		InstallationID: "install-a",
+		OwnerUID:       "control-plane-a",
+		NodeID:         "node-a",
 		Network:        "network-a",
 		Port:           "port-a",
 		MAC:            "02:00:00:00:00:01",
@@ -897,11 +902,52 @@ func TestEnsurePortRejectsForeignOwnerWithoutNetworkMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	foreign := mutation()
-	foreign.Owner.UID = "machine-b"
-
-	_, err := executor.EnsurePort(context.Background(), foreign, hostagent.PortRequest{
+	observed, err := executor.EnsurePort(context.Background(), mutation(), hostagent.PortRequest{
 		Name: resource.Port, Network: resource.Network, MAC: resource.MAC,
+	})
+	if err != nil {
+		t.Fatalf("EnsurePort() error = %v, want adoption", err)
+	}
+
+	if observed.IP != resource.IP {
+		t.Errorf("adopted address = %q, want the reserved %q", observed.IP, resource.IP)
+	}
+
+	if len(network.calls) != 0 {
+		t.Fatalf("adoption mutated the network: %#v", network.calls)
+	}
+
+	got, err := store.GetNetworkResourceByPort(resource.InstallationID, resource.Port)
+	if err != nil || got.OwnerUID != "machine-a" {
+		t.Fatalf("stored resource = %#v, %v; want it owned by machine-a", got, err)
+	}
+
+	if _, err := store.GetNetworkResource(resource.InstallationID, "control-plane-a"); err == nil {
+		t.Fatal("the control plane still owns the adopted reservation")
+	}
+}
+
+// A foreign reservation with another NIC's MAC is still refused.
+func TestEnsurePortRejectsForeignOwnerWithoutNetworkMutation(t *testing.T) {
+	executor, _, store := testExecutor(t)
+	network := &fakeNetwork{}
+	executor.Network = network
+
+	resource := inventory.NetworkResource{
+		InstallationID: "install-a",
+		OwnerUID:       "machine-b",
+		NodeID:         "node-a",
+		Network:        "network-a",
+		Port:           "port-a",
+		MAC:            "02:00:00:00:00:99",
+		IP:             "192.168.124.10",
+	}
+	if err := store.UpsertNetworkResource(resource); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := executor.EnsurePort(context.Background(), mutation(), hostagent.PortRequest{
+		Name: resource.Port, Network: resource.Network, MAC: "02:00:00:00:00:01",
 	})
 	if !errors.Is(err, hostagent.ErrConflict) {
 		t.Fatalf("EnsurePort() error = %v, want conflict", err)

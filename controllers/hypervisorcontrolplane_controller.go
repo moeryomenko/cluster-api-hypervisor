@@ -413,11 +413,16 @@ func (r *HypervisorControlPlaneReconciler) reserveControlPlaneIP(
 	}
 
 	cp0MAC := mac.Derive(cluster.Name, fmt.Sprintf("%s-%d", cp.Name, 0))
+
 	if r.Agent != nil {
 		if err := r.Agent.EnsureNetwork(ctx, hostMutation(types.UID("agent"), hc.UID, hc.Generation, "network"), hostagent.NetworkRequest{Name: hc.Name, CIDR: hc.Spec.Network.CIDR}); err != nil {
 			return "", fmt.Errorf("ensure control-plane network %q: %w", hc.Name, err)
 		}
 
+		// The reservation is recorded against the control plane, and the
+		// machine controller reuses it: the agent adopts a reservation whose
+		// network and MAC match, so the same address is handed to the Machine
+		// that boots this control plane instead of being refused as foreign.
 		mutation := hostMutation(types.UID("agent"), cp.UID, cp.Generation, "reserve-control-plane")
 
 		observed, err := r.Agent.EnsurePort(ctx, mutation, hostagent.PortRequest{

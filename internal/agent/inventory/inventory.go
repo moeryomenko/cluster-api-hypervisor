@@ -197,6 +197,42 @@ func (s *Store) DeleteNetworkResource(installationID, ownerUID string) error {
 	return nil
 }
 
+// AdoptNetworkResource re-keys the reservation recorded for fromUID onto
+// resource.OwnerUID.
+//
+// A reservation belongs to one owner and a port name may exist only once, so
+// adopting is a move rather than an insert: the row is removed under the old
+// owner and written under the new one in a single transaction, which keeps the
+// port name continuously reserved for the MAC it was reserved for.
+func (s *Store) AdoptNetworkResource(installationID, fromUID string, resource NetworkResource) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("adopt network resource: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.Exec(deleteNetworkResourceQuery, installationID, fromUID); err != nil {
+		return fmt.Errorf("adopt network resource: release %q: %w", fromUID, err)
+	}
+
+	if _, err := tx.Exec(
+		upsertNetworkResourceQuery,
+		resource.InstallationID,
+		resource.OwnerUID,
+		resource.NodeID,
+		resource.Network,
+		resource.Port,
+		resource.MAC,
+		resource.IP,
+		time.Now().Unix(),
+	); err != nil {
+		return fmt.Errorf("adopt network resource: claim %q: %w", resource.OwnerUID, err)
+	}
+
+	return tx.Commit()
+}
+
 func (s *Store) UpsertPublishedPort(port PublishedPort) error {
 	if _, err := s.db.Exec(
 		upsertPublishedPortQuery,

@@ -577,12 +577,30 @@ func (e *Executor) EnsurePort(
 	switch {
 	case err == nil:
 		if resource.OwnerUID != mutation.Owner.UID {
-			return hostagent.PortObserved{}, fmt.Errorf(
-				"%w: port %q is owned by %q",
-				hostagent.ErrConflict,
-				request.Name,
-				resource.OwnerUID,
-			)
+			if !adoptable(resource, request) {
+				return hostagent.PortObserved{}, fmt.Errorf(
+					"%w: port %q is owned by %q",
+					hostagent.ErrConflict,
+					request.Name,
+					resource.OwnerUID,
+				)
+			}
+
+			// The same port, network, and MAC are already reserved for
+			// another owner. That is the control plane pre-reserving its first
+			// address before the Machine exists, so the cluster PKI can embed
+			// it; the Machine that boots that control plane now claims it.
+			// Without this, the Machine is refused forever and no
+			// control-plane VM is ever created.
+			previous := resource.OwnerUID
+			resource.OwnerUID = mutation.Owner.UID
+			resource.NodeID = mutation.Owner.NodeID
+
+			if err := e.Store.AdoptNetworkResource(resource.InstallationID, previous, resource); err != nil {
+				return hostagent.PortObserved{}, fmt.Errorf("adopt reservation for port %q: %w", request.Name, err)
+			}
+
+			return observedPort(resource), nil
 		}
 
 		if resource.NodeID != mutation.Owner.NodeID || resource.Network != request.Network || resource.MAC != request.MAC {
@@ -657,6 +675,21 @@ func observedPort(resource inventory.NetworkResource) hostagent.PortObserved {
 		IP:        resource.IP,
 		Published: map[uint32]uint32{},
 	}
+}
+
+// adoptable reports whether a reservation recorded for one owner can be taken
+// over by another.
+//
+// Only an owner-preserving pre-reservation is adoptable: the port name, the
+// network, and the MAC all have to match exactly. The MAC is derived from the
+// cluster and machine names, so a match means the reservation is for this very
+// NIC and not for a concurrent cluster that happens to reuse a port name from
+// another cluster (those carry a different MAC, because the derivation includes
+// the cluster name).
+func adoptable(resource inventory.NetworkResource, request hostagent.PortRequest) bool {
+	return resource.Port == request.Name &&
+		resource.Network == request.Network &&
+		resource.MAC == request.MAC
 }
 
 func (e *Executor) DeletePort(ctx context.Context, mutation hostagent.Mutation) error {
