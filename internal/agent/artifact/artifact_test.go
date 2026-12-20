@@ -3,16 +3,30 @@ package artifact
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-type run struct{ calls [][]string }
+type run struct {
+	calls          [][]string
+	failConversion bool
+}
 
 func (r *run) Run(_ context.Context, command string, args ...string) ([]byte, error) {
 	r.calls = append(r.calls, append([]string{command}, args...))
+	if command == "qemu-img" && args[0] == "convert" {
+		if err := os.WriteFile(args[len(args)-1], []byte("disk"), 0o600); err != nil {
+			return nil, err
+		}
+
+		if r.failConversion {
+			return nil, errors.New("conversion interrupted")
+		}
+	}
+
 	return nil, nil
 }
 
@@ -43,6 +57,32 @@ func TestPrepareRootDiskIsIdempotent(t *testing.T) {
 	_, err = b.PrepareRootDisk(context.Background(), "machine-a", source)
 	if err != nil || len(runner.calls) != 1 {
 		t.Fatalf("repeat=%v calls=%v", err, runner.calls)
+	}
+}
+
+func TestPrepareRootDiskDoesNotPublishInterruptedConversion(t *testing.T) {
+	root := t.TempDir()
+
+	source := filepath.Join(root, "source.raw")
+	if err := os.WriteFile(source, []byte("source"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	runner := &run{failConversion: true}
+
+	b := Builder{Root: root, QemuImg: "qemu-img", Run: runner}
+	if _, err := b.PrepareRootDisk(t.Context(), "machine-a", source); err == nil {
+		t.Fatal("expected conversion error")
+	}
+
+	if _, err := os.Lstat(filepath.Join(root, "machine-a-root.qcow2")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("interrupted conversion published an artifact: %v", err)
+	}
+
+	runner.failConversion = false
+
+	if _, err := b.PrepareRootDisk(t.Context(), "machine-a", source); err != nil {
+		t.Fatalf("retry interrupted conversion: %v", err)
 	}
 }
 

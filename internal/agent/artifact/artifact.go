@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -96,12 +98,18 @@ func resolveOwnedPath(root, path string) (string, error) {
 }
 
 func fileSHA256(path string) (string, error) {
-	contents, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("read artifact %q: %w", path, err)
 	}
+	defer func() { _ = file.Close() }()
 
-	return fmt.Sprintf("%x", sha256.Sum256(contents)), nil
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", fmt.Errorf("read artifact %q: %w", path, err)
+	}
+
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 func (b Builder) PrepareRootDisk(ctx context.Context, name, source string) (string, error) {
@@ -126,8 +134,21 @@ func (b Builder) PrepareRootDisk(ctx context.Context, name, source string) (stri
 		return destination, nil
 	}
 
-	if _, err := b.Run.Run(ctx, b.QemuImg, "convert", "-O", "qcow2", source, destination); err != nil {
+	dir, err := os.MkdirTemp(b.Root, ".root-disk-")
+	if err != nil {
+		return "", fmt.Errorf("create root disk staging directory: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	staged := filepath.Join(dir, filepath.Base(destination))
+	if _, err := b.Run.Run(ctx, b.QemuImg, "convert", "-O", "qcow2", source, staged); err != nil {
 		return "", fmt.Errorf("create root disk: %w", err)
+	}
+
+	// Publish only after conversion succeeds. A retry or competing request
+	// may already have published a complete disk, which must be preserved.
+	if err := os.Link(staged, destination); err != nil && !(errors.Is(err, os.ErrExist) && regularFile(destination)) {
+		return "", fmt.Errorf("publish root disk: %w", err)
 	}
 
 	return destination, nil
