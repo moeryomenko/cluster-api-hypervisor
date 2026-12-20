@@ -1908,6 +1908,73 @@ func TestMachineVMRepairsSpecProviderIDWithoutReboot(t *testing.T) {
 	}
 }
 
+type bootstrapGateAgent struct {
+	hostagent.Fake
+	rootCalls int
+	deleted   hostagent.Owner
+}
+
+func (a *bootstrapGateAgent) DeleteVM(_ context.Context, mutation hostagent.Mutation) error {
+	a.deleted = mutation.Owner
+	return nil
+}
+
+func (*bootstrapGateAgent) EnsurePort(
+	context.Context,
+	hostagent.Mutation,
+	hostagent.PortRequest,
+) (hostagent.PortObserved, error) {
+	return hostagent.PortObserved{IP: testPoolStart}, nil
+}
+
+func (a *bootstrapGateAgent) PrepareRootDisk(
+	context.Context,
+	hostagent.Mutation,
+	hostagent.RootDiskRequest,
+) (hostagent.ArtifactResult, error) {
+	a.rootCalls++
+	return hostagent.ArtifactResult{}, nil
+}
+
+func TestMachineAgentWaitsForBootstrapBeforeArtifacts(t *testing.T) {
+	c := mustReconcileClient(t)
+	fx := newMachineFixture(t, c)
+	lc := newLinkedCluster(t, c, "machine-agent-bootstrap-wait", "capi-cluster")
+	lm := newLinkedMachine(t, c, lc, "node-1", false)
+	agent := &bootstrapGateAgent{}
+	fx.r.Agent = agent
+
+	fx.reconcileMachine(t, lm.hm)
+
+	hm := getMachine(t, c, lm.hm)
+	if statusInternalIP(hm) != testPoolStart || hm.Spec.ProviderID != nil || agent.rootCalls != 0 {
+		t.Fatalf("expected address reservation without VM artifact writes, got IP %q, provider ID %v, root calls %d",
+			statusInternalIP(hm), hm.Spec.ProviderID, agent.rootCalls)
+	}
+
+	if !slices.Contains(hm.Finalizers, hostAgentVMFinalizer) {
+		t.Fatal("HostAgent VM or reserved IP would outlive the Kubernetes object")
+	}
+
+	const other = "example.com/other-controller"
+
+	hm.Finalizers = append(hm.Finalizers, other)
+	if err := c.Update(t.Context(), hm); err != nil {
+		t.Fatalf("add unrelated finalizer: %v", err)
+	}
+
+	if err := c.Delete(t.Context(), hm); err != nil {
+		t.Fatalf("delete HypervisorMachine: %v", err)
+	}
+
+	fx.reconcileMachine(t, lm.hm)
+
+	deleting := getMachine(t, c, lm.hm)
+	if agent.deleted.UID != string(hm.UID) || !slices.Equal(deleting.Finalizers, []string{other}) {
+		t.Fatalf("deleted owner %v; finalizers %v", agent.deleted, deleting.Finalizers)
+	}
+}
+
 // TestMachineAgentVMRepairsSpecProviderID pins the HostAgent-backed lifecycle
 // path: an existing VM with the legacy status-only providerID must get its
 // spec.providerID persisted after idempotent EnsureVM reconciliation.

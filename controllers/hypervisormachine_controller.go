@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -41,6 +42,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	bootstrapv1alpha1 "github.com/moeryomenko/cluster-api-hypervisor/api/bootstrap/v1alpha1"
 	infrastructurev1alpha1 "github.com/moeryomenko/cluster-api-hypervisor/api/v1alpha1"
@@ -53,6 +55,8 @@ import (
 	"github.com/moeryomenko/cluster-api-hypervisor/internal/hostagent"
 	"github.com/moeryomenko/cluster-api-hypervisor/internal/k8netd"
 )
+
+const hostAgentVMFinalizer = "infrastructure.cluster.x-k8s.io/hostagent-vm"
 
 // +kubebuilder:rbac:groups=infrastructure.cluster.x-k8s.io,resources=hypervisormachines,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=infrastructure.cluster.x-k8s.io,resources=hypervisormachines/status,verbs=get;update;patch
@@ -177,7 +181,11 @@ func (r *HypervisorMachineReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	// The deletion branch runs before any owner or cluster resolution: a
 	// real CAPI teardown deletes the owning Machine at the same time, so
 	// teardown must not depend on the owner link surviving.
-	if !hm.DeletionTimestamp.IsZero() && len(hm.Finalizers) > 0 {
+	if !hm.DeletionTimestamp.IsZero() {
+		if len(hm.Finalizers) == 0 || (r.Agent != nil && !controllerutil.ContainsFinalizer(hm, hostAgentVMFinalizer)) {
+			return ctrl.Result{}, nil
+		}
+
 		return r.reconcileDelete(ctx, hm)
 	}
 
@@ -209,6 +217,12 @@ func (r *HypervisorMachineReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	if hc == nil {
 		log.Info("linked HypervisorCluster not found, waiting for the infrastructure link")
 		return ctrl.Result{}, nil
+	}
+
+	if r.Agent != nil && controllerutil.AddFinalizer(hm, hostAgentVMFinalizer) {
+		if err := r.Update(ctx, hm); err != nil {
+			return ctrl.Result{}, fmt.Errorf("add HostAgent finalizer to HypervisorMachine %q: %w", hm.Name, err)
+		}
 	}
 
 	// The boot image resolves from the owning Machine's version and the
@@ -243,6 +257,18 @@ func (r *HypervisorMachineReconciler) Reconcile(ctx context.Context, req ctrl.Re
 
 	if _, err := r.reconcileIdentity(ctx, hm, machine, hc, mac); err != nil {
 		return ctrl.Result{}, err
+	}
+
+	if r.Agent != nil && hm.Status.ProviderID == nil {
+		pending, err := r.bootstrapDataPending(ctx, machine)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+
+		if pending {
+			log.Info("waiting for bootstrap data before requesting the HostAgent VM", "machine", machine.Name)
+			return ctrl.Result{RequeueAfter: 2 * time.Second}, nil
+		}
 	}
 
 	rootDisk, err := r.reconcileRootDisk(ctx, hm, baseImage, previousImage)
@@ -330,7 +356,8 @@ func (r *HypervisorMachineReconciler) reconcileDelete(
 			return ctrl.Result{}, fmt.Errorf("delete VM for %q: %w", hm.Name, err)
 		}
 
-		hm.Finalizers = nil
+		controllerutil.RemoveFinalizer(hm, hostAgentVMFinalizer)
+
 		if err := r.Update(ctx, hm); err != nil {
 			return ctrl.Result{}, fmt.Errorf("remove finalizers from HypervisorMachine %q: %w", hm.Name, err)
 		}
@@ -1575,7 +1602,18 @@ func (r *HypervisorMachineReconciler) bootstrapDataPending(
 		return false, fmt.Errorf("get bootstrap config %q: %w", key, err)
 	}
 
-	return config.Status.DataSecretName == nil, nil
+	if config.Status.DataSecretName == nil || *config.Status.DataSecretName == "" {
+		return true, nil
+	}
+
+	var secret corev1.Secret
+
+	err := r.Get(ctx, client.ObjectKey{Namespace: machine.Namespace, Name: *config.Status.DataSecretName}, &secret)
+	if apierrors.IsNotFound(err) {
+		return true, nil
+	}
+
+	return false, err
 }
 
 // SetupWithManager sets up the controller with the Manager, watching the
