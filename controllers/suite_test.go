@@ -452,10 +452,13 @@ func startEnvtestK8netdSuite(t *testing.T) *envtestK8netdSuite {
 		DeriveMAC:       derive.derive,
 	}
 
-	mgr, err := ctrl.NewManager(envTest.Env.Config, ctrl.Options{
+	options := ctrl.Options{
 		Scheme:  newScheme(),
 		Metrics: metricsserver.Options{BindAddress: "0"},
-	})
+	}
+	// Repeat runs create a new manager in the same process, with metrics disabled.
+	options.Controller.SkipNameValidation = new(true)
+	mgr, err := ctrl.NewManager(envTest.Env.Config, options)
 	if err != nil {
 		t.Fatalf("new manager: %v", err)
 	}
