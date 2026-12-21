@@ -6,6 +6,8 @@ IMAGE ?= cluster-api-hypervisor:dev
 COVER_FILE ?= coverage.out
 RACE_DETECTOR ?= -race
 COUNT ?= 1
+# Controller tests start and stop many envtest control planes in one package.
+TEST_TIMEOUT ?= 25m
 TEST ?= $(shell go list ./...)
 IMPORT_PATH := $(shell go list -m -f {{.Path}} | head -1)
 GIT_VERSION ?= $(shell git describe --tags --always --dirty)
@@ -48,7 +50,7 @@ build: ## Build the manager binary
 
 .PHONY: test
 test: ## Run all tests with race detector and coverage
-	@KUBEBUILDER_ASSETS="$(ENVTEST_ASSETS)" go tool gotestsum --format-hide-empty-pkg -f testname -- $(RACE_DETECTOR) -count $(COUNT) $(TEST) -timeout=15m -coverprofile=$(COVER_FILE)
+	@KUBEBUILDER_ASSETS="$(ENVTEST_ASSETS)" go tool gotestsum --format-hide-empty-pkg -f testname -- $(RACE_DETECTOR) -count $(COUNT) $(TEST) -timeout=$(TEST_TIMEOUT) -coverprofile=$(COVER_FILE)
 	@go tool cover -func=$(COVER_FILE) | grep ^total
 
 .PHONY: cover
@@ -158,7 +160,7 @@ release-gate: ## Run the immutable local release and image gate
 
 .PHONY: envtest
 envtest: ## Run the envtest suite (controllers CRD contract + helpers) against the pinned k8s binaries
-	@KUBEBUILDER_ASSETS="$(ENVTEST_ASSETS)" go tool gotestsum --format-hide-empty-pkg -f testname -- $(RACE_DETECTOR) -count $(COUNT) ./controllers/... ./test/helpers/... -timeout=15m
+	@KUBEBUILDER_ASSETS="$(ENVTEST_ASSETS)" go tool gotestsum --format-hide-empty-pkg -f testname -- $(RACE_DETECTOR) -count $(COUNT) ./controllers/... ./test/helpers/... -timeout=$(TEST_TIMEOUT)
 
 .PHONY: prepare
 prepare: ## Materialize digest-locked artifacts and write a byte inventory
