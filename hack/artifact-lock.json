@@ -13,21 +13,21 @@
       "kind": "provenance",
       "source": "Containerfile",
       "output": "provenance/Containerfile",
-      "sha256": "2a99349a5e0414b0ce83816182639438ac948ef06511b20a6815203cad97df1e"
+      "sha256": "fca2e373b3c9104780802ee92a519cd81a18b62bb41ef83a66ea2e3e84f1a82e"
     },
     {
       "name": "containerfile-agent",
       "kind": "provenance",
       "source": "Containerfile.agent",
       "output": "provenance/Containerfile.agent",
-      "sha256": "c34cd383dd1e567421efb8f3ef6b044e36170f36801da9c4648b7fe96b6442c1"
+      "sha256": "8e1d420b21a26e1b38cca9c66b87c98097967f9599f0d471c3299a2ef0575ca7"
     },
     {
       "name": "versions",
       "kind": "provenance",
       "source": "VERSIONS.md",
       "output": "provenance/VERSIONS.md",
-      "sha256": "413dd5a05e446854672bbd9e1e7b2e42a91f0e437967fb41b876f3faa7336dab"
+      "sha256": "e9a2597d8ca639578b99232f6b2613c56089a5befa64e3b7a4e66383a9ba56b7"
     }
   ]
 }
