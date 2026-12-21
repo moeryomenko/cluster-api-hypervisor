@@ -37,6 +37,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sync"
 	"testing"
@@ -50,6 +51,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	controllerutil "sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	bootstrapv1alpha1 "github.com/moeryomenko/cluster-api-hypervisor/api/bootstrap/v1alpha1"
@@ -64,6 +66,52 @@ import (
 	mac "github.com/moeryomenko/cluster-api-hypervisor/internal/mac"
 	"github.com/moeryomenko/cluster-api-hypervisor/test/helpers"
 )
+
+var reconcileEnv *envtest.Environment
+
+// Direct reconciles share an API server. Each fixture creates its own
+// namespace, and tests that run a controller manager use a dedicated server.
+var reconcileClient = sync.OnceValues(func() (client.Client, error) {
+	env, err := helpers.NewEnvTestEnvironment()
+	if err != nil {
+		return nil, err
+	}
+
+	env.UseExistingCluster = new(false)
+	reconcileEnv = env
+
+	cfg, err := env.Start()
+	if err != nil {
+		return nil, err
+	}
+
+	return client.New(cfg, client.Options{Scheme: newScheme()})
+})
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+
+	if reconcileEnv != nil {
+		if err := reconcileEnv.Stop(); err != nil {
+			fmt.Fprintln(os.Stderr, "stop shared envtest control plane:", err)
+
+			code = 1
+		}
+	}
+
+	os.Exit(code)
+}
+
+func mustReconcileClient(t *testing.T) client.Client {
+	t.Helper()
+
+	c, err := reconcileClient()
+	if err != nil {
+		t.Fatalf("start shared envtest client: %v", err)
+	}
+
+	return c
+}
 
 // TestEnvtestCRDsAndScheme starts the envtest control plane through the
 // harness and proves the load/install contract for every kind shipped by the
@@ -411,8 +459,6 @@ func startEnvtestK8netdSuite(t *testing.T) *envtestK8netdSuite {
 		t.Fatalf("helpers.StartEnvTest: %v", err)
 	}
 
-	installCAPICoreCRDs(t, envTest.Env.Config)
-
 	c, err := client.New(envTest.Env.Config, client.Options{Scheme: newScheme()})
 	if err != nil {
 		t.Fatalf("create suite client: %v", err)
@@ -458,6 +504,7 @@ func startEnvtestK8netdSuite(t *testing.T) *envtestK8netdSuite {
 	}
 	// Repeat runs create a new manager in the same process, with metrics disabled.
 	options.Controller.SkipNameValidation = new(true)
+
 	mgr, err := ctrl.NewManager(envTest.Env.Config, options)
 	if err != nil {
 		t.Fatalf("new manager: %v", err)

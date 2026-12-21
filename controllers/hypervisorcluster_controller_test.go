@@ -39,32 +39,24 @@ package controllers
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"path/filepath"
-	stdruntime "runtime"
 	"testing"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
-	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/envtest"
-	"sigs.k8s.io/yaml"
 
 	bootstrapv1alpha1 "github.com/moeryomenko/cluster-api-hypervisor/api/bootstrap/v1alpha1"
 	controlplanev1alpha1 "github.com/moeryomenko/cluster-api-hypervisor/api/controlplane/v1alpha1"
 	infrastructurev1alpha1 "github.com/moeryomenko/cluster-api-hypervisor/api/v1alpha1"
 	"github.com/moeryomenko/cluster-api-hypervisor/internal/k8netd"
 	"github.com/moeryomenko/cluster-api-hypervisor/internal/k8netd/fake"
-	"github.com/moeryomenko/cluster-api-hypervisor/test/helpers"
 )
 
 // Cluster network fixture: the default lab network values the fixtures write
@@ -96,86 +88,6 @@ func newScheme() *runtime.Scheme {
 	return s
 }
 
-// mustReconcileClient starts the envtest control plane through the committed
-// harness, installs the two cluster-api core CRDs the endpoint contract
-// depends on (Cluster, Machine) from the module cache, and returns a client
-// with the extended scheme above.
-func mustReconcileClient(t *testing.T) client.Client {
-	t.Helper()
-
-	envTest, err := helpers.StartEnvTest(t)
-	if err != nil {
-		t.Fatalf("helpers.StartEnvTest: %v", err)
-	}
-
-	installCAPICoreCRDs(t, envTest.Env.Config)
-
-	c, err := client.New(envTest.Env.Config, client.Options{Scheme: newScheme()})
-	if err != nil {
-		t.Fatalf("create test client: %v", err)
-	}
-
-	return c
-}
-
-// installCAPICoreCRDs installs the cluster-api core CRDs the endpoint
-// contract reads (Cluster and Machine). The provider CRDs are already
-// installed by the harness; the cluster-api CRDs ship in the module cache of
-// the pinned cluster-api version, resolved through `go list -m`. Both CRDs
-// are installed as shipped: v1beta2 is the storage version and the version
-// the provider's clusterv1 scheme speaks since the v1beta2 contract
-// migration, so no conversion round-trip is involved.
-func installCAPICoreCRDs(t *testing.T, cfg *rest.Config) {
-	t.Helper()
-
-	dir, err := capiCRDDirectory()
-	if err != nil {
-		t.Fatalf("resolve cluster-api module directory: %v", err)
-	}
-
-	clusterCRD := loadCRD(t, filepath.Join(dir, "clusters.cluster.x-k8s.io.yaml"))
-	machineCRD := loadCRD(t, filepath.Join(dir, "machines.cluster.x-k8s.io.yaml"))
-
-	if _, err := envtest.InstallCRDs(cfg, envtest.CRDInstallOptions{
-		CRDs: []*apiextensionsv1.CustomResourceDefinition{clusterCRD, machineCRD},
-	}); err != nil {
-		t.Fatalf("install cluster-api core CRDs: %v", err)
-	}
-}
-
-// loadCRD decodes one CRD manifest from the cluster-api module cache into its
-// typed CustomResourceDefinition.
-func loadCRD(t *testing.T, path string) *apiextensionsv1.CustomResourceDefinition {
-	t.Helper()
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read CRD manifest %q: %v", path, err)
-	}
-
-	crd := &apiextensionsv1.CustomResourceDefinition{}
-	if err := yaml.Unmarshal(data, crd); err != nil {
-		t.Fatalf("decode CRD manifest %q: %v", path, err)
-	}
-
-	return crd
-}
-
-// capiCRDDirectory resolves the CRD manifest directory of the pinned
-// sigs.k8s.io/cluster-api module.
-func capiCRDDirectory() (string, error) {
-	if dir := os.Getenv("CAPI_CRD_DIRECTORY"); dir != "" {
-		return dir, nil
-	}
-
-	_, file, _, ok := stdruntime.Caller(0)
-	if !ok {
-		return "", fmt.Errorf("locate controller test source")
-	}
-
-	return filepath.Join(filepath.Dir(file), "..", "testdata", "capi-crds"), nil
-}
-
 // linkedCluster is the minimal CAPI linkage the reconciler contract reads: a
 // Cluster whose infrastructureRef points at the HypervisorCluster, whose
 // owner reference links the HypervisorCluster back, and whose name matches
@@ -192,6 +104,26 @@ func (l *linkedCluster) key() client.ObjectKey {
 	return client.ObjectKey{Namespace: l.namespace, Name: l.name}
 }
 
+// newTestNamespace allocates a fresh namespace even when tests repeat in one
+// process. Envtest has no namespace controller to finish deleting namespaces.
+func newTestNamespace(t *testing.T, c client.Client, prefix string) string {
+	t.Helper()
+
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{GenerateName: prefix + "-"}}
+	if err := c.Create(t.Context(), ns); err != nil {
+		t.Fatalf("create namespace with prefix %q: %v", prefix, err)
+	}
+
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		_ = c.Delete(ctx, ns)
+	})
+
+	return ns.Name
+}
+
 // newLinkedCluster creates the namespace, the CAPI Cluster, and the
 // HypervisorCluster, wired exactly as CAPI links them: the Cluster's
 // infrastructureRef names the HypervisorCluster, and the HypervisorCluster
@@ -200,16 +132,7 @@ func newLinkedCluster(t *testing.T, c client.Client, namespace, name string) *li
 	t.Helper()
 	ctx := t.Context()
 
-	if err := c.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}); err != nil {
-		t.Fatalf("create namespace %q: %v", namespace, err)
-	}
-
-	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		_ = c.Delete(cleanupCtx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}})
-	})
+	namespace = newTestNamespace(t, c, namespace)
 
 	cluster := &clusterv1.Cluster{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
@@ -436,12 +359,8 @@ func TestReconcileMissingClusterIsUntouched(t *testing.T) {
 	c := mustReconcileClient(t)
 	r := newTestReconciler(t, c)
 
-	const namespace = "hc-missing"
-
+	namespace := newTestNamespace(t, c, "hc-missing")
 	key := client.ObjectKey{Namespace: namespace, Name: "capi-cluster"}
-	if err := c.Create(t.Context(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}); err != nil {
-		t.Fatalf("create namespace %q: %v", namespace, err)
-	}
 
 	hc := &infrastructurev1alpha1.HypervisorCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace},
@@ -683,23 +602,10 @@ func TestReconcileFindsClusterByInfrastructureRefWithoutOwnerRefOrClusterName(t 
 	c := mustReconcileClient(t)
 	r := newTestReconciler(t, c)
 
-	const (
-		namespace = "hc-reverse-lookup"
-		name      = "k8labs-vxtxl"
-	)
+	const name = "k8labs-vxtxl"
 
+	namespace := newTestNamespace(t, c, "hc-reverse-lookup")
 	ctx := t.Context()
-
-	if err := c.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}); err != nil {
-		t.Fatalf("create namespace %q: %v", namespace, err)
-	}
-
-	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		_ = c.Delete(cleanupCtx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}})
-	})
 
 	cluster := &clusterv1.Cluster{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},

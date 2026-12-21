@@ -88,7 +88,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -935,17 +934,7 @@ func TestControlPlaneMachineMissingLinkedCluster(t *testing.T) {
 	c := mustReconcileClient(t)
 	fx := newControlPlaneFixture(t, c)
 
-	const namespace = "cp-missing-cluster"
-	if err := c.Create(t.Context(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}); err != nil {
-		t.Fatalf("create namespace %q: %v", namespace, err)
-	}
-
-	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		_ = c.Delete(cleanupCtx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}})
-	})
+	namespace := newTestNamespace(t, c, "cp-missing-cluster")
 
 	tmpl := &infrastructurev1alpha1.HypervisorMachineTemplate{
 		ObjectMeta: metav1.ObjectMeta{Name: "orphan-cp-machine-template", Namespace: namespace},

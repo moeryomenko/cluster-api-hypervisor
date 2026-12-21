@@ -60,7 +60,7 @@ type EnvTest struct {
 // (t.Cleanup). It returns an error when the control plane cannot start (e.g.
 // missing binaries).
 func StartEnvTest(t *testing.T) (*EnvTest, error) {
-	assetsDir, err := binaryAssetsDir()
+	env, err := NewEnvTestEnvironment()
 	if err != nil {
 		return nil, err
 	}
@@ -82,12 +82,6 @@ func StartEnvTest(t *testing.T) (*EnvTest, error) {
 		return nil, fmt.Errorf("register controlplane v1alpha1 scheme: %w", err)
 	}
 
-	env := &envtest.Environment{
-		BinaryAssetsDirectory: assetsDir,
-		CRDDirectoryPaths:     []string{crdDirectory(), providerCRDDirectory()},
-		ErrorIfCRDPathMissing: true,
-	}
-
 	cfg, err := env.Start()
 	if err != nil {
 		return nil, fmt.Errorf("start envtest control plane: %w", err)
@@ -105,6 +99,21 @@ func StartEnvTest(t *testing.T) (*EnvTest, error) {
 	}
 
 	return &EnvTest{Client: c, Env: env}, nil
+}
+
+// NewEnvTestEnvironment configures the pinned control plane and CRD fixtures.
+// The caller owns starting and stopping the environment.
+func NewEnvTestEnvironment() (*envtest.Environment, error) {
+	assetsDir, err := binaryAssetsDir()
+	if err != nil {
+		return nil, err
+	}
+
+	return &envtest.Environment{
+		BinaryAssetsDirectory: assetsDir,
+		CRDDirectoryPaths:     []string{crdDirectory(), providerCRDDirectory()},
+		ErrorIfCRDPathMissing: true,
+	}, nil
 }
 
 // binaryAssetsDir returns the envtest binaries directory: KUBEBUILDER_ASSETS
