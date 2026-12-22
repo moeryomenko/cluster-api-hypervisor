@@ -133,6 +133,41 @@ root. Configure the expected firmware checksum through the manager's
 independent integrity input described above; do not replace it with a digest
 computed from the Agent's local firmware file.
 
+### Snapshot maintenance
+
+Use the authenticated HostAgent v1 snapshot RPCs on a dedicated Agent node.
+All registered VMs and tracked artifacts on the node must belong to the
+requested installation. Keep one Agent per inventory and preserve its
+inventory directory and persistent systemd unit directory across restarts.
+The inventory file's adjacent `.snapshot-fence` journal and lock file belong
+to the Agent and must survive container replacement.
+
+1. Read `GetSnapshotFenceStatus`. Persist the next generation, the exact
+   installation and node IDs from the existing VM owner, and a fresh 32-byte
+   token encoded as lowercase hex in the caller's operation journal. The
+   owner node ID comes from the controller and may differ from the Agent's
+   own node ID returned by `Health`.
+2. Call `AcquireSnapshotFence` with that request. The Agent drains in-flight
+   writes, checks disk coverage, saves the intent, prevents the owned systemd
+   units from starting and verifies their stopped state. Other HostAgent
+   writers receive `Unavailable` until the fence is released.
+3. Call `GetSnapshotInventory` with the same request to obtain the fenced
+   root, additional and detached disk paths. Paths are absolute in the
+   Agent's mount namespace. Keep the fence held while copying these files.
+4. Finish or abandon the copy before calling `ReleaseSnapshotFence` with
+   the same request. The Agent commits the end of capture before changing
+   any start guards. Retry an interrupted release to restore write
+   admission. To start stopped guests, the controller must issue a new
+   VM operation.
+
+After an ambiguous result, retry with the exact persisted request. The
+Agent keeps the fence across restart without a time-based release. Legacy
+VMs without recorded disk coverage, untracked artifacts, pending disk
+operations and images with external QCOW2 data fail closed. Use a fresh
+Agent-managed lab for qualification. The fence covers HostAgent writers
+and its managed systemd units. Other host writers and Kubernetes-level
+application quiescence must be controlled by the caller.
+
 ## 7. Webhook certificates
 
 Provision webhook serving material before starting the manager. The material

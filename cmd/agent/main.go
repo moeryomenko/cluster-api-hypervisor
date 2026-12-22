@@ -106,6 +106,17 @@ func main() {
 		Manifest:        &manifest,
 	}
 
+	fencePath, err := filepath.Abs(inventoryPath + ".snapshot-fence")
+	if err != nil {
+		fatalf("resolve snapshot fence path: %v", err)
+	}
+
+	fence, err := host.OpenSnapshotFence(fencePath)
+	if err != nil {
+		fatalf("open snapshot fence: %v", err)
+	}
+	defer func() { _ = fence.Close() }()
+
 	certificate, err := tls.LoadX509KeyPair(
 		filepath.Join(certificateDirectory, "tls.crt"),
 		filepath.Join(certificateDirectory, "tls.key"),
@@ -131,11 +142,12 @@ func main() {
 
 	server := grpc.NewServer(
 		grpc.Creds(credentials.NewTLS(agentgrpc.ServerTLSConfig(certificate, clientCAs))),
-		grpc.UnaryInterceptor(agentgrpc.ManagerAuthInterceptor),
+		grpc.ChainUnaryInterceptor(agentgrpc.ManagerAuthInterceptor, agentgrpc.SnapshotWriterInterceptor(fence)),
 	)
 	agentv1.RegisterHostAgentServer(server, &agentgrpc.Server{
 		Host:         host,
 		Capabilities: hostagent.Capabilities{NodeID: nodeID},
+		Snapshot:     agentgrpc.SnapshotService{Fence: fence, Inventory: host.DiskInventory},
 	})
 
 	if err := server.Serve(listener); err != nil {

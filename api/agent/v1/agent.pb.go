@@ -21,6 +21,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type SnapshotFencePhase int32
+
+const (
+	SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_UNSPECIFIED SnapshotFencePhase = 0
+	SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_ACQUIRING   SnapshotFencePhase = 1
+	SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_HELD        SnapshotFencePhase = 2
+	SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_RELEASING   SnapshotFencePhase = 3
+	SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_RELEASED    SnapshotFencePhase = 4
+)
+
+// Enum value maps for SnapshotFencePhase.
+var (
+	SnapshotFencePhase_name = map[int32]string{
+		0: "SNAPSHOT_FENCE_PHASE_UNSPECIFIED",
+		1: "SNAPSHOT_FENCE_PHASE_ACQUIRING",
+		2: "SNAPSHOT_FENCE_PHASE_HELD",
+		3: "SNAPSHOT_FENCE_PHASE_RELEASING",
+		4: "SNAPSHOT_FENCE_PHASE_RELEASED",
+	}
+	SnapshotFencePhase_value = map[string]int32{
+		"SNAPSHOT_FENCE_PHASE_UNSPECIFIED": 0,
+		"SNAPSHOT_FENCE_PHASE_ACQUIRING":   1,
+		"SNAPSHOT_FENCE_PHASE_HELD":        2,
+		"SNAPSHOT_FENCE_PHASE_RELEASING":   3,
+		"SNAPSHOT_FENCE_PHASE_RELEASED":    4,
+	}
+)
+
+func (x SnapshotFencePhase) Enum() *SnapshotFencePhase {
+	p := new(SnapshotFencePhase)
+	*p = x
+	return p
+}
+
+func (x SnapshotFencePhase) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SnapshotFencePhase) Descriptor() protoreflect.EnumDescriptor {
+	return file_api_agent_v1_agent_proto_enumTypes[0].Descriptor()
+}
+
+func (SnapshotFencePhase) Type() protoreflect.EnumType {
+	return &file_api_agent_v1_agent_proto_enumTypes[0]
+}
+
+func (x SnapshotFencePhase) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SnapshotFencePhase.Descriptor instead.
+func (SnapshotFencePhase) EnumDescriptor() ([]byte, []int) {
+	return file_api_agent_v1_agent_proto_rawDescGZIP(), []int{0}
+}
+
 type Owner struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	InstallationId string                 `protobuf:"bytes,1,opt,name=installation_id,json=installationId,proto3" json:"installation_id,omitempty"`
@@ -2009,6 +2064,246 @@ func (x *ArtifactResponse) GetSha256() []string {
 	return nil
 }
 
+type SnapshotFenceRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ProtocolMajor  uint32                 `protobuf:"varint,1,opt,name=protocol_major,json=protocolMajor,proto3" json:"protocol_major,omitempty"`
+	InstallationId string                 `protobuf:"bytes,2,opt,name=installation_id,json=installationId,proto3" json:"installation_id,omitempty"`
+	NodeId         string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Generation     uint64                 `protobuf:"varint,4,opt,name=generation,proto3" json:"generation,omitempty"`
+	Token          string                 `protobuf:"bytes,5,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SnapshotFenceRequest) Reset() {
+	*x = SnapshotFenceRequest{}
+	mi := &file_api_agent_v1_agent_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotFenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotFenceRequest) ProtoMessage() {}
+
+func (x *SnapshotFenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_agent_v1_agent_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotFenceRequest.ProtoReflect.Descriptor instead.
+func (*SnapshotFenceRequest) Descriptor() ([]byte, []int) {
+	return file_api_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SnapshotFenceRequest) GetProtocolMajor() uint32 {
+	if x != nil {
+		return x.ProtocolMajor
+	}
+	return 0
+}
+
+func (x *SnapshotFenceRequest) GetInstallationId() string {
+	if x != nil {
+		return x.InstallationId
+	}
+	return ""
+}
+
+func (x *SnapshotFenceRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *SnapshotFenceRequest) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *SnapshotFenceRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type SnapshotFenceStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Generation    uint64                 `protobuf:"varint,1,opt,name=generation,proto3" json:"generation,omitempty"`
+	Phase         SnapshotFencePhase     `protobuf:"varint,2,opt,name=phase,proto3,enum=k8labs.agent.v1.SnapshotFencePhase" json:"phase,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotFenceStatus) Reset() {
+	*x = SnapshotFenceStatus{}
+	mi := &file_api_agent_v1_agent_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotFenceStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotFenceStatus) ProtoMessage() {}
+
+func (x *SnapshotFenceStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_api_agent_v1_agent_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotFenceStatus.ProtoReflect.Descriptor instead.
+func (*SnapshotFenceStatus) Descriptor() ([]byte, []int) {
+	return file_api_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *SnapshotFenceStatus) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *SnapshotFenceStatus) GetPhase() SnapshotFencePhase {
+	if x != nil {
+		return x.Phase
+	}
+	return SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_UNSPECIFIED
+}
+
+type SnapshotDisk struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Owner         *Owner                 `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Root          bool                   `protobuf:"varint,3,opt,name=root,proto3" json:"root,omitempty"`
+	Attached      bool                   `protobuf:"varint,4,opt,name=attached,proto3" json:"attached,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotDisk) Reset() {
+	*x = SnapshotDisk{}
+	mi := &file_api_agent_v1_agent_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotDisk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotDisk) ProtoMessage() {}
+
+func (x *SnapshotDisk) ProtoReflect() protoreflect.Message {
+	mi := &file_api_agent_v1_agent_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotDisk.ProtoReflect.Descriptor instead.
+func (*SnapshotDisk) Descriptor() ([]byte, []int) {
+	return file_api_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *SnapshotDisk) GetOwner() *Owner {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *SnapshotDisk) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SnapshotDisk) GetRoot() bool {
+	if x != nil {
+		return x.Root
+	}
+	return false
+}
+
+func (x *SnapshotDisk) GetAttached() bool {
+	if x != nil {
+		return x.Attached
+	}
+	return false
+}
+
+type SnapshotInventory struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Disks         []*SnapshotDisk        `protobuf:"bytes,1,rep,name=disks,proto3" json:"disks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotInventory) Reset() {
+	*x = SnapshotInventory{}
+	mi := &file_api_agent_v1_agent_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotInventory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotInventory) ProtoMessage() {}
+
+func (x *SnapshotInventory) ProtoReflect() protoreflect.Message {
+	mi := &file_api_agent_v1_agent_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotInventory.ProtoReflect.Descriptor instead.
+func (*SnapshotInventory) Descriptor() ([]byte, []int) {
+	return file_api_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SnapshotInventory) GetDisks() []*SnapshotDisk {
+	if x != nil {
+		return x.Disks
+	}
+	return nil
+}
+
 type Empty struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2017,7 +2312,7 @@ type Empty struct {
 
 func (x *Empty) Reset() {
 	*x = Empty{}
-	mi := &file_api_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_api_agent_v1_agent_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2029,7 +2324,7 @@ func (x *Empty) String() string {
 func (*Empty) ProtoMessage() {}
 
 func (x *Empty) ProtoReflect() protoreflect.Message {
-	mi := &file_api_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_api_agent_v1_agent_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2042,7 +2337,7 @@ func (x *Empty) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Empty.ProtoReflect.Descriptor instead.
 func (*Empty) Descriptor() ([]byte, []int) {
-	return file_api_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+	return file_api_agent_v1_agent_proto_rawDescGZIP(), []int{37}
 }
 
 var File_api_agent_v1_agent_proto protoreflect.FileDescriptor
@@ -2202,8 +2497,34 @@ const file_api_agent_v1_agent_proto_rawDesc = "" +
 	"\x05files\x18\x03 \x03(\v2\x1d.k8labs.agent.v1.ArtifactFileR\x05files\"@\n" +
 	"\x10ArtifactResponse\x12\x14\n" +
 	"\x05paths\x18\x01 \x03(\tR\x05paths\x12\x16\n" +
-	"\x06sha256\x18\x02 \x03(\tR\x06sha256\"\a\n" +
-	"\x05Empty2\xfa\v\n" +
+	"\x06sha256\x18\x02 \x03(\tR\x06sha256\"\xb5\x01\n" +
+	"\x14SnapshotFenceRequest\x12%\n" +
+	"\x0eprotocol_major\x18\x01 \x01(\rR\rprotocolMajor\x12'\n" +
+	"\x0finstallation_id\x18\x02 \x01(\tR\x0einstallationId\x12\x17\n" +
+	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x04 \x01(\x04R\n" +
+	"generation\x12\x14\n" +
+	"\x05token\x18\x05 \x01(\tR\x05token\"p\n" +
+	"\x13SnapshotFenceStatus\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x01 \x01(\x04R\n" +
+	"generation\x129\n" +
+	"\x05phase\x18\x02 \x01(\x0e2#.k8labs.agent.v1.SnapshotFencePhaseR\x05phase\"\x80\x01\n" +
+	"\fSnapshotDisk\x12,\n" +
+	"\x05owner\x18\x01 \x01(\v2\x16.k8labs.agent.v1.OwnerR\x05owner\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
+	"\x04root\x18\x03 \x01(\bR\x04root\x12\x1a\n" +
+	"\battached\x18\x04 \x01(\bR\battached\"H\n" +
+	"\x11SnapshotInventory\x123\n" +
+	"\x05disks\x18\x01 \x03(\v2\x1d.k8labs.agent.v1.SnapshotDiskR\x05disks\"\a\n" +
+	"\x05Empty*\xc4\x01\n" +
+	"\x12SnapshotFencePhase\x12$\n" +
+	" SNAPSHOT_FENCE_PHASE_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eSNAPSHOT_FENCE_PHASE_ACQUIRING\x10\x01\x12\x1d\n" +
+	"\x19SNAPSHOT_FENCE_PHASE_HELD\x10\x02\x12\"\n" +
+	"\x1eSNAPSHOT_FENCE_PHASE_RELEASING\x10\x03\x12!\n" +
+	"\x1dSNAPSHOT_FENCE_PHASE_RELEASED\x10\x042\xeb\x0e\n" +
 	"\tHostAgent\x12G\n" +
 	"\x06Health\x12\x1e.k8labs.agent.v1.HealthRequest\x1a\x1d.k8labs.agent.v1.Capabilities\x12I\n" +
 	"\bEnsureVM\x12 .k8labs.agent.v1.EnsureVMRequest\x1a\x1b.k8labs.agent.v1.VMResponse\x12C\n" +
@@ -2226,7 +2547,11 @@ const file_api_agent_v1_agent_proto_rawDesc = "" +
 	"\fReleaseProbe\x12$.k8labs.agent.v1.ReleaseProbeRequest\x1a\x16.k8labs.agent.v1.Empty\x12]\n" +
 	"\x0fPrepareRootDisk\x12'.k8labs.agent.v1.PrepareRootDiskRequest\x1a!.k8labs.agent.v1.ArtifactResponse\x12Y\n" +
 	"\rPrepareCIDATA\x12%.k8labs.agent.v1.PrepareCIDATARequest\x1a!.k8labs.agent.v1.ArtifactResponse\x12[\n" +
-	"\x0ePrepareConfext\x12&.k8labs.agent.v1.PrepareConfextRequest\x1a!.k8labs.agent.v1.ArtifactResponseBDZBgithub.com/moeryomenko/cluster-api-hypervisor/api/agent/v1;agentv1b\x06proto3"
+	"\x0ePrepareConfext\x12&.k8labs.agent.v1.PrepareConfextRequest\x1a!.k8labs.agent.v1.ArtifactResponse\x12^\n" +
+	"\x16GetSnapshotFenceStatus\x12\x1e.k8labs.agent.v1.HealthRequest\x1a$.k8labs.agent.v1.SnapshotFenceStatus\x12U\n" +
+	"\x14AcquireSnapshotFence\x12%.k8labs.agent.v1.SnapshotFenceRequest\x1a\x16.k8labs.agent.v1.Empty\x12a\n" +
+	"\x14GetSnapshotInventory\x12%.k8labs.agent.v1.SnapshotFenceRequest\x1a\".k8labs.agent.v1.SnapshotInventory\x12U\n" +
+	"\x14ReleaseSnapshotFence\x12%.k8labs.agent.v1.SnapshotFenceRequest\x1a\x16.k8labs.agent.v1.EmptyBDZBgithub.com/moeryomenko/cluster-api-hypervisor/api/agent/v1;agentv1b\x06proto3"
 
 var (
 	file_api_agent_v1_agent_proto_rawDescOnce sync.Once
@@ -2240,113 +2565,130 @@ func file_api_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_api_agent_v1_agent_proto_rawDescData
 }
 
-var file_api_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_api_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_api_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_api_agent_v1_agent_proto_goTypes = []any{
-	(*Owner)(nil),                  // 0: k8labs.agent.v1.Owner
-	(*Mutation)(nil),               // 1: k8labs.agent.v1.Mutation
-	(*HealthRequest)(nil),          // 2: k8labs.agent.v1.HealthRequest
-	(*Capabilities)(nil),           // 3: k8labs.agent.v1.Capabilities
-	(*VMDesired)(nil),              // 4: k8labs.agent.v1.VMDesired
-	(*VMObserved)(nil),             // 5: k8labs.agent.v1.VMObserved
-	(*NetworkRequest)(nil),         // 6: k8labs.agent.v1.NetworkRequest
-	(*PortRequest)(nil),            // 7: k8labs.agent.v1.PortRequest
-	(*PortObserved)(nil),           // 8: k8labs.agent.v1.PortObserved
-	(*Diagnostics)(nil),            // 9: k8labs.agent.v1.Diagnostics
-	(*ProbeLease)(nil),             // 10: k8labs.agent.v1.ProbeLease
-	(*EnsureVMRequest)(nil),        // 11: k8labs.agent.v1.EnsureVMRequest
-	(*GetVMRequest)(nil),           // 12: k8labs.agent.v1.GetVMRequest
-	(*VMResponse)(nil),             // 13: k8labs.agent.v1.VMResponse
-	(*MutationRequest)(nil),        // 14: k8labs.agent.v1.MutationRequest
-	(*EnsureNetworkRequest)(nil),   // 15: k8labs.agent.v1.EnsureNetworkRequest
-	(*EnsurePortRequest)(nil),      // 16: k8labs.agent.v1.EnsurePortRequest
-	(*PortResponse)(nil),           // 17: k8labs.agent.v1.PortResponse
-	(*AllocateIPResponse)(nil),     // 18: k8labs.agent.v1.AllocateIPResponse
-	(*ReleaseIPRequest)(nil),       // 19: k8labs.agent.v1.ReleaseIPRequest
-	(*PublishPortRequest)(nil),     // 20: k8labs.agent.v1.PublishPortRequest
-	(*PublishPortResponse)(nil),    // 21: k8labs.agent.v1.PublishPortResponse
-	(*ReleasePortRequest)(nil),     // 22: k8labs.agent.v1.ReleasePortRequest
-	(*DiagnosticsRequest)(nil),     // 23: k8labs.agent.v1.DiagnosticsRequest
-	(*DiagnosticsResponse)(nil),    // 24: k8labs.agent.v1.DiagnosticsResponse
-	(*AcquireProbeRequest)(nil),    // 25: k8labs.agent.v1.AcquireProbeRequest
-	(*ProbeResponse)(nil),          // 26: k8labs.agent.v1.ProbeResponse
-	(*ReleaseProbeRequest)(nil),    // 27: k8labs.agent.v1.ReleaseProbeRequest
-	(*ArtifactFile)(nil),           // 28: k8labs.agent.v1.ArtifactFile
-	(*PrepareRootDiskRequest)(nil), // 29: k8labs.agent.v1.PrepareRootDiskRequest
-	(*PrepareCIDATARequest)(nil),   // 30: k8labs.agent.v1.PrepareCIDATARequest
-	(*PrepareConfextRequest)(nil),  // 31: k8labs.agent.v1.PrepareConfextRequest
-	(*ArtifactResponse)(nil),       // 32: k8labs.agent.v1.ArtifactResponse
-	(*Empty)(nil),                  // 33: k8labs.agent.v1.Empty
-	nil,                            // 34: k8labs.agent.v1.PortObserved.PublishedEntry
+	(SnapshotFencePhase)(0),        // 0: k8labs.agent.v1.SnapshotFencePhase
+	(*Owner)(nil),                  // 1: k8labs.agent.v1.Owner
+	(*Mutation)(nil),               // 2: k8labs.agent.v1.Mutation
+	(*HealthRequest)(nil),          // 3: k8labs.agent.v1.HealthRequest
+	(*Capabilities)(nil),           // 4: k8labs.agent.v1.Capabilities
+	(*VMDesired)(nil),              // 5: k8labs.agent.v1.VMDesired
+	(*VMObserved)(nil),             // 6: k8labs.agent.v1.VMObserved
+	(*NetworkRequest)(nil),         // 7: k8labs.agent.v1.NetworkRequest
+	(*PortRequest)(nil),            // 8: k8labs.agent.v1.PortRequest
+	(*PortObserved)(nil),           // 9: k8labs.agent.v1.PortObserved
+	(*Diagnostics)(nil),            // 10: k8labs.agent.v1.Diagnostics
+	(*ProbeLease)(nil),             // 11: k8labs.agent.v1.ProbeLease
+	(*EnsureVMRequest)(nil),        // 12: k8labs.agent.v1.EnsureVMRequest
+	(*GetVMRequest)(nil),           // 13: k8labs.agent.v1.GetVMRequest
+	(*VMResponse)(nil),             // 14: k8labs.agent.v1.VMResponse
+	(*MutationRequest)(nil),        // 15: k8labs.agent.v1.MutationRequest
+	(*EnsureNetworkRequest)(nil),   // 16: k8labs.agent.v1.EnsureNetworkRequest
+	(*EnsurePortRequest)(nil),      // 17: k8labs.agent.v1.EnsurePortRequest
+	(*PortResponse)(nil),           // 18: k8labs.agent.v1.PortResponse
+	(*AllocateIPResponse)(nil),     // 19: k8labs.agent.v1.AllocateIPResponse
+	(*ReleaseIPRequest)(nil),       // 20: k8labs.agent.v1.ReleaseIPRequest
+	(*PublishPortRequest)(nil),     // 21: k8labs.agent.v1.PublishPortRequest
+	(*PublishPortResponse)(nil),    // 22: k8labs.agent.v1.PublishPortResponse
+	(*ReleasePortRequest)(nil),     // 23: k8labs.agent.v1.ReleasePortRequest
+	(*DiagnosticsRequest)(nil),     // 24: k8labs.agent.v1.DiagnosticsRequest
+	(*DiagnosticsResponse)(nil),    // 25: k8labs.agent.v1.DiagnosticsResponse
+	(*AcquireProbeRequest)(nil),    // 26: k8labs.agent.v1.AcquireProbeRequest
+	(*ProbeResponse)(nil),          // 27: k8labs.agent.v1.ProbeResponse
+	(*ReleaseProbeRequest)(nil),    // 28: k8labs.agent.v1.ReleaseProbeRequest
+	(*ArtifactFile)(nil),           // 29: k8labs.agent.v1.ArtifactFile
+	(*PrepareRootDiskRequest)(nil), // 30: k8labs.agent.v1.PrepareRootDiskRequest
+	(*PrepareCIDATARequest)(nil),   // 31: k8labs.agent.v1.PrepareCIDATARequest
+	(*PrepareConfextRequest)(nil),  // 32: k8labs.agent.v1.PrepareConfextRequest
+	(*ArtifactResponse)(nil),       // 33: k8labs.agent.v1.ArtifactResponse
+	(*SnapshotFenceRequest)(nil),   // 34: k8labs.agent.v1.SnapshotFenceRequest
+	(*SnapshotFenceStatus)(nil),    // 35: k8labs.agent.v1.SnapshotFenceStatus
+	(*SnapshotDisk)(nil),           // 36: k8labs.agent.v1.SnapshotDisk
+	(*SnapshotInventory)(nil),      // 37: k8labs.agent.v1.SnapshotInventory
+	(*Empty)(nil),                  // 38: k8labs.agent.v1.Empty
+	nil,                            // 39: k8labs.agent.v1.PortObserved.PublishedEntry
 }
 var file_api_agent_v1_agent_proto_depIdxs = []int32{
-	0,  // 0: k8labs.agent.v1.Mutation.owner:type_name -> k8labs.agent.v1.Owner
-	34, // 1: k8labs.agent.v1.PortObserved.published:type_name -> k8labs.agent.v1.PortObserved.PublishedEntry
-	1,  // 2: k8labs.agent.v1.EnsureVMRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	4,  // 3: k8labs.agent.v1.EnsureVMRequest.desired:type_name -> k8labs.agent.v1.VMDesired
-	0,  // 4: k8labs.agent.v1.GetVMRequest.owner:type_name -> k8labs.agent.v1.Owner
-	5,  // 5: k8labs.agent.v1.VMResponse.observed:type_name -> k8labs.agent.v1.VMObserved
-	1,  // 6: k8labs.agent.v1.MutationRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	1,  // 7: k8labs.agent.v1.EnsureNetworkRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	6,  // 8: k8labs.agent.v1.EnsureNetworkRequest.network:type_name -> k8labs.agent.v1.NetworkRequest
-	1,  // 9: k8labs.agent.v1.EnsurePortRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	7,  // 10: k8labs.agent.v1.EnsurePortRequest.port:type_name -> k8labs.agent.v1.PortRequest
-	8,  // 11: k8labs.agent.v1.PortResponse.observed:type_name -> k8labs.agent.v1.PortObserved
-	1,  // 12: k8labs.agent.v1.ReleaseIPRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	1,  // 13: k8labs.agent.v1.PublishPortRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	1,  // 14: k8labs.agent.v1.ReleasePortRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	0,  // 15: k8labs.agent.v1.DiagnosticsRequest.owner:type_name -> k8labs.agent.v1.Owner
-	9,  // 16: k8labs.agent.v1.DiagnosticsResponse.diagnostics:type_name -> k8labs.agent.v1.Diagnostics
-	1,  // 17: k8labs.agent.v1.AcquireProbeRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	10, // 18: k8labs.agent.v1.ProbeResponse.lease:type_name -> k8labs.agent.v1.ProbeLease
-	1,  // 19: k8labs.agent.v1.ReleaseProbeRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	1,  // 20: k8labs.agent.v1.PrepareRootDiskRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	1,  // 21: k8labs.agent.v1.PrepareCIDATARequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	28, // 22: k8labs.agent.v1.PrepareCIDATARequest.files:type_name -> k8labs.agent.v1.ArtifactFile
-	1,  // 23: k8labs.agent.v1.PrepareConfextRequest.mutation:type_name -> k8labs.agent.v1.Mutation
-	28, // 24: k8labs.agent.v1.PrepareConfextRequest.files:type_name -> k8labs.agent.v1.ArtifactFile
-	2,  // 25: k8labs.agent.v1.HostAgent.Health:input_type -> k8labs.agent.v1.HealthRequest
-	11, // 26: k8labs.agent.v1.HostAgent.EnsureVM:input_type -> k8labs.agent.v1.EnsureVMRequest
-	12, // 27: k8labs.agent.v1.HostAgent.GetVM:input_type -> k8labs.agent.v1.GetVMRequest
-	14, // 28: k8labs.agent.v1.HostAgent.StopVM:input_type -> k8labs.agent.v1.MutationRequest
-	14, // 29: k8labs.agent.v1.HostAgent.DeleteVM:input_type -> k8labs.agent.v1.MutationRequest
-	15, // 30: k8labs.agent.v1.HostAgent.EnsureNetwork:input_type -> k8labs.agent.v1.EnsureNetworkRequest
-	14, // 31: k8labs.agent.v1.HostAgent.DeleteNetwork:input_type -> k8labs.agent.v1.MutationRequest
-	16, // 32: k8labs.agent.v1.HostAgent.EnsurePort:input_type -> k8labs.agent.v1.EnsurePortRequest
-	14, // 33: k8labs.agent.v1.HostAgent.DeletePort:input_type -> k8labs.agent.v1.MutationRequest
-	14, // 34: k8labs.agent.v1.HostAgent.AllocateIP:input_type -> k8labs.agent.v1.MutationRequest
-	19, // 35: k8labs.agent.v1.HostAgent.ReleaseIP:input_type -> k8labs.agent.v1.ReleaseIPRequest
-	20, // 36: k8labs.agent.v1.HostAgent.PublishPort:input_type -> k8labs.agent.v1.PublishPortRequest
-	22, // 37: k8labs.agent.v1.HostAgent.ReleasePort:input_type -> k8labs.agent.v1.ReleasePortRequest
-	23, // 38: k8labs.agent.v1.HostAgent.Diagnostics:input_type -> k8labs.agent.v1.DiagnosticsRequest
-	25, // 39: k8labs.agent.v1.HostAgent.AcquireProbe:input_type -> k8labs.agent.v1.AcquireProbeRequest
-	27, // 40: k8labs.agent.v1.HostAgent.ReleaseProbe:input_type -> k8labs.agent.v1.ReleaseProbeRequest
-	29, // 41: k8labs.agent.v1.HostAgent.PrepareRootDisk:input_type -> k8labs.agent.v1.PrepareRootDiskRequest
-	30, // 42: k8labs.agent.v1.HostAgent.PrepareCIDATA:input_type -> k8labs.agent.v1.PrepareCIDATARequest
-	31, // 43: k8labs.agent.v1.HostAgent.PrepareConfext:input_type -> k8labs.agent.v1.PrepareConfextRequest
-	3,  // 44: k8labs.agent.v1.HostAgent.Health:output_type -> k8labs.agent.v1.Capabilities
-	13, // 45: k8labs.agent.v1.HostAgent.EnsureVM:output_type -> k8labs.agent.v1.VMResponse
-	13, // 46: k8labs.agent.v1.HostAgent.GetVM:output_type -> k8labs.agent.v1.VMResponse
-	33, // 47: k8labs.agent.v1.HostAgent.StopVM:output_type -> k8labs.agent.v1.Empty
-	33, // 48: k8labs.agent.v1.HostAgent.DeleteVM:output_type -> k8labs.agent.v1.Empty
-	33, // 49: k8labs.agent.v1.HostAgent.EnsureNetwork:output_type -> k8labs.agent.v1.Empty
-	33, // 50: k8labs.agent.v1.HostAgent.DeleteNetwork:output_type -> k8labs.agent.v1.Empty
-	17, // 51: k8labs.agent.v1.HostAgent.EnsurePort:output_type -> k8labs.agent.v1.PortResponse
-	33, // 52: k8labs.agent.v1.HostAgent.DeletePort:output_type -> k8labs.agent.v1.Empty
-	18, // 53: k8labs.agent.v1.HostAgent.AllocateIP:output_type -> k8labs.agent.v1.AllocateIPResponse
-	33, // 54: k8labs.agent.v1.HostAgent.ReleaseIP:output_type -> k8labs.agent.v1.Empty
-	21, // 55: k8labs.agent.v1.HostAgent.PublishPort:output_type -> k8labs.agent.v1.PublishPortResponse
-	33, // 56: k8labs.agent.v1.HostAgent.ReleasePort:output_type -> k8labs.agent.v1.Empty
-	24, // 57: k8labs.agent.v1.HostAgent.Diagnostics:output_type -> k8labs.agent.v1.DiagnosticsResponse
-	26, // 58: k8labs.agent.v1.HostAgent.AcquireProbe:output_type -> k8labs.agent.v1.ProbeResponse
-	33, // 59: k8labs.agent.v1.HostAgent.ReleaseProbe:output_type -> k8labs.agent.v1.Empty
-	32, // 60: k8labs.agent.v1.HostAgent.PrepareRootDisk:output_type -> k8labs.agent.v1.ArtifactResponse
-	32, // 61: k8labs.agent.v1.HostAgent.PrepareCIDATA:output_type -> k8labs.agent.v1.ArtifactResponse
-	32, // 62: k8labs.agent.v1.HostAgent.PrepareConfext:output_type -> k8labs.agent.v1.ArtifactResponse
-	44, // [44:63] is the sub-list for method output_type
-	25, // [25:44] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	1,  // 0: k8labs.agent.v1.Mutation.owner:type_name -> k8labs.agent.v1.Owner
+	39, // 1: k8labs.agent.v1.PortObserved.published:type_name -> k8labs.agent.v1.PortObserved.PublishedEntry
+	2,  // 2: k8labs.agent.v1.EnsureVMRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	5,  // 3: k8labs.agent.v1.EnsureVMRequest.desired:type_name -> k8labs.agent.v1.VMDesired
+	1,  // 4: k8labs.agent.v1.GetVMRequest.owner:type_name -> k8labs.agent.v1.Owner
+	6,  // 5: k8labs.agent.v1.VMResponse.observed:type_name -> k8labs.agent.v1.VMObserved
+	2,  // 6: k8labs.agent.v1.MutationRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	2,  // 7: k8labs.agent.v1.EnsureNetworkRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	7,  // 8: k8labs.agent.v1.EnsureNetworkRequest.network:type_name -> k8labs.agent.v1.NetworkRequest
+	2,  // 9: k8labs.agent.v1.EnsurePortRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	8,  // 10: k8labs.agent.v1.EnsurePortRequest.port:type_name -> k8labs.agent.v1.PortRequest
+	9,  // 11: k8labs.agent.v1.PortResponse.observed:type_name -> k8labs.agent.v1.PortObserved
+	2,  // 12: k8labs.agent.v1.ReleaseIPRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	2,  // 13: k8labs.agent.v1.PublishPortRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	2,  // 14: k8labs.agent.v1.ReleasePortRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	1,  // 15: k8labs.agent.v1.DiagnosticsRequest.owner:type_name -> k8labs.agent.v1.Owner
+	10, // 16: k8labs.agent.v1.DiagnosticsResponse.diagnostics:type_name -> k8labs.agent.v1.Diagnostics
+	2,  // 17: k8labs.agent.v1.AcquireProbeRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	11, // 18: k8labs.agent.v1.ProbeResponse.lease:type_name -> k8labs.agent.v1.ProbeLease
+	2,  // 19: k8labs.agent.v1.ReleaseProbeRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	2,  // 20: k8labs.agent.v1.PrepareRootDiskRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	2,  // 21: k8labs.agent.v1.PrepareCIDATARequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	29, // 22: k8labs.agent.v1.PrepareCIDATARequest.files:type_name -> k8labs.agent.v1.ArtifactFile
+	2,  // 23: k8labs.agent.v1.PrepareConfextRequest.mutation:type_name -> k8labs.agent.v1.Mutation
+	29, // 24: k8labs.agent.v1.PrepareConfextRequest.files:type_name -> k8labs.agent.v1.ArtifactFile
+	0,  // 25: k8labs.agent.v1.SnapshotFenceStatus.phase:type_name -> k8labs.agent.v1.SnapshotFencePhase
+	1,  // 26: k8labs.agent.v1.SnapshotDisk.owner:type_name -> k8labs.agent.v1.Owner
+	36, // 27: k8labs.agent.v1.SnapshotInventory.disks:type_name -> k8labs.agent.v1.SnapshotDisk
+	3,  // 28: k8labs.agent.v1.HostAgent.Health:input_type -> k8labs.agent.v1.HealthRequest
+	12, // 29: k8labs.agent.v1.HostAgent.EnsureVM:input_type -> k8labs.agent.v1.EnsureVMRequest
+	13, // 30: k8labs.agent.v1.HostAgent.GetVM:input_type -> k8labs.agent.v1.GetVMRequest
+	15, // 31: k8labs.agent.v1.HostAgent.StopVM:input_type -> k8labs.agent.v1.MutationRequest
+	15, // 32: k8labs.agent.v1.HostAgent.DeleteVM:input_type -> k8labs.agent.v1.MutationRequest
+	16, // 33: k8labs.agent.v1.HostAgent.EnsureNetwork:input_type -> k8labs.agent.v1.EnsureNetworkRequest
+	15, // 34: k8labs.agent.v1.HostAgent.DeleteNetwork:input_type -> k8labs.agent.v1.MutationRequest
+	17, // 35: k8labs.agent.v1.HostAgent.EnsurePort:input_type -> k8labs.agent.v1.EnsurePortRequest
+	15, // 36: k8labs.agent.v1.HostAgent.DeletePort:input_type -> k8labs.agent.v1.MutationRequest
+	15, // 37: k8labs.agent.v1.HostAgent.AllocateIP:input_type -> k8labs.agent.v1.MutationRequest
+	20, // 38: k8labs.agent.v1.HostAgent.ReleaseIP:input_type -> k8labs.agent.v1.ReleaseIPRequest
+	21, // 39: k8labs.agent.v1.HostAgent.PublishPort:input_type -> k8labs.agent.v1.PublishPortRequest
+	23, // 40: k8labs.agent.v1.HostAgent.ReleasePort:input_type -> k8labs.agent.v1.ReleasePortRequest
+	24, // 41: k8labs.agent.v1.HostAgent.Diagnostics:input_type -> k8labs.agent.v1.DiagnosticsRequest
+	26, // 42: k8labs.agent.v1.HostAgent.AcquireProbe:input_type -> k8labs.agent.v1.AcquireProbeRequest
+	28, // 43: k8labs.agent.v1.HostAgent.ReleaseProbe:input_type -> k8labs.agent.v1.ReleaseProbeRequest
+	30, // 44: k8labs.agent.v1.HostAgent.PrepareRootDisk:input_type -> k8labs.agent.v1.PrepareRootDiskRequest
+	31, // 45: k8labs.agent.v1.HostAgent.PrepareCIDATA:input_type -> k8labs.agent.v1.PrepareCIDATARequest
+	32, // 46: k8labs.agent.v1.HostAgent.PrepareConfext:input_type -> k8labs.agent.v1.PrepareConfextRequest
+	3,  // 47: k8labs.agent.v1.HostAgent.GetSnapshotFenceStatus:input_type -> k8labs.agent.v1.HealthRequest
+	34, // 48: k8labs.agent.v1.HostAgent.AcquireSnapshotFence:input_type -> k8labs.agent.v1.SnapshotFenceRequest
+	34, // 49: k8labs.agent.v1.HostAgent.GetSnapshotInventory:input_type -> k8labs.agent.v1.SnapshotFenceRequest
+	34, // 50: k8labs.agent.v1.HostAgent.ReleaseSnapshotFence:input_type -> k8labs.agent.v1.SnapshotFenceRequest
+	4,  // 51: k8labs.agent.v1.HostAgent.Health:output_type -> k8labs.agent.v1.Capabilities
+	14, // 52: k8labs.agent.v1.HostAgent.EnsureVM:output_type -> k8labs.agent.v1.VMResponse
+	14, // 53: k8labs.agent.v1.HostAgent.GetVM:output_type -> k8labs.agent.v1.VMResponse
+	38, // 54: k8labs.agent.v1.HostAgent.StopVM:output_type -> k8labs.agent.v1.Empty
+	38, // 55: k8labs.agent.v1.HostAgent.DeleteVM:output_type -> k8labs.agent.v1.Empty
+	38, // 56: k8labs.agent.v1.HostAgent.EnsureNetwork:output_type -> k8labs.agent.v1.Empty
+	38, // 57: k8labs.agent.v1.HostAgent.DeleteNetwork:output_type -> k8labs.agent.v1.Empty
+	18, // 58: k8labs.agent.v1.HostAgent.EnsurePort:output_type -> k8labs.agent.v1.PortResponse
+	38, // 59: k8labs.agent.v1.HostAgent.DeletePort:output_type -> k8labs.agent.v1.Empty
+	19, // 60: k8labs.agent.v1.HostAgent.AllocateIP:output_type -> k8labs.agent.v1.AllocateIPResponse
+	38, // 61: k8labs.agent.v1.HostAgent.ReleaseIP:output_type -> k8labs.agent.v1.Empty
+	22, // 62: k8labs.agent.v1.HostAgent.PublishPort:output_type -> k8labs.agent.v1.PublishPortResponse
+	38, // 63: k8labs.agent.v1.HostAgent.ReleasePort:output_type -> k8labs.agent.v1.Empty
+	25, // 64: k8labs.agent.v1.HostAgent.Diagnostics:output_type -> k8labs.agent.v1.DiagnosticsResponse
+	27, // 65: k8labs.agent.v1.HostAgent.AcquireProbe:output_type -> k8labs.agent.v1.ProbeResponse
+	38, // 66: k8labs.agent.v1.HostAgent.ReleaseProbe:output_type -> k8labs.agent.v1.Empty
+	33, // 67: k8labs.agent.v1.HostAgent.PrepareRootDisk:output_type -> k8labs.agent.v1.ArtifactResponse
+	33, // 68: k8labs.agent.v1.HostAgent.PrepareCIDATA:output_type -> k8labs.agent.v1.ArtifactResponse
+	33, // 69: k8labs.agent.v1.HostAgent.PrepareConfext:output_type -> k8labs.agent.v1.ArtifactResponse
+	35, // 70: k8labs.agent.v1.HostAgent.GetSnapshotFenceStatus:output_type -> k8labs.agent.v1.SnapshotFenceStatus
+	38, // 71: k8labs.agent.v1.HostAgent.AcquireSnapshotFence:output_type -> k8labs.agent.v1.Empty
+	37, // 72: k8labs.agent.v1.HostAgent.GetSnapshotInventory:output_type -> k8labs.agent.v1.SnapshotInventory
+	38, // 73: k8labs.agent.v1.HostAgent.ReleaseSnapshotFence:output_type -> k8labs.agent.v1.Empty
+	51, // [51:74] is the sub-list for method output_type
+	28, // [28:51] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_api_agent_v1_agent_proto_init() }
@@ -2359,13 +2701,14 @@ func file_api_agent_v1_agent_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_agent_v1_agent_proto_rawDesc), len(file_api_agent_v1_agent_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   35,
+			NumEnums:      1,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_api_agent_v1_agent_proto_goTypes,
 		DependencyIndexes: file_api_agent_v1_agent_proto_depIdxs,
+		EnumInfos:         file_api_agent_v1_agent_proto_enumTypes,
 		MessageInfos:      file_api_agent_v1_agent_proto_msgTypes,
 	}.Build()
 	File_api_agent_v1_agent_proto = out.File

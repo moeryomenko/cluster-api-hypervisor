@@ -19,25 +19,29 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	HostAgent_Health_FullMethodName          = "/k8labs.agent.v1.HostAgent/Health"
-	HostAgent_EnsureVM_FullMethodName        = "/k8labs.agent.v1.HostAgent/EnsureVM"
-	HostAgent_GetVM_FullMethodName           = "/k8labs.agent.v1.HostAgent/GetVM"
-	HostAgent_StopVM_FullMethodName          = "/k8labs.agent.v1.HostAgent/StopVM"
-	HostAgent_DeleteVM_FullMethodName        = "/k8labs.agent.v1.HostAgent/DeleteVM"
-	HostAgent_EnsureNetwork_FullMethodName   = "/k8labs.agent.v1.HostAgent/EnsureNetwork"
-	HostAgent_DeleteNetwork_FullMethodName   = "/k8labs.agent.v1.HostAgent/DeleteNetwork"
-	HostAgent_EnsurePort_FullMethodName      = "/k8labs.agent.v1.HostAgent/EnsurePort"
-	HostAgent_DeletePort_FullMethodName      = "/k8labs.agent.v1.HostAgent/DeletePort"
-	HostAgent_AllocateIP_FullMethodName      = "/k8labs.agent.v1.HostAgent/AllocateIP"
-	HostAgent_ReleaseIP_FullMethodName       = "/k8labs.agent.v1.HostAgent/ReleaseIP"
-	HostAgent_PublishPort_FullMethodName     = "/k8labs.agent.v1.HostAgent/PublishPort"
-	HostAgent_ReleasePort_FullMethodName     = "/k8labs.agent.v1.HostAgent/ReleasePort"
-	HostAgent_Diagnostics_FullMethodName     = "/k8labs.agent.v1.HostAgent/Diagnostics"
-	HostAgent_AcquireProbe_FullMethodName    = "/k8labs.agent.v1.HostAgent/AcquireProbe"
-	HostAgent_ReleaseProbe_FullMethodName    = "/k8labs.agent.v1.HostAgent/ReleaseProbe"
-	HostAgent_PrepareRootDisk_FullMethodName = "/k8labs.agent.v1.HostAgent/PrepareRootDisk"
-	HostAgent_PrepareCIDATA_FullMethodName   = "/k8labs.agent.v1.HostAgent/PrepareCIDATA"
-	HostAgent_PrepareConfext_FullMethodName  = "/k8labs.agent.v1.HostAgent/PrepareConfext"
+	HostAgent_Health_FullMethodName                 = "/k8labs.agent.v1.HostAgent/Health"
+	HostAgent_EnsureVM_FullMethodName               = "/k8labs.agent.v1.HostAgent/EnsureVM"
+	HostAgent_GetVM_FullMethodName                  = "/k8labs.agent.v1.HostAgent/GetVM"
+	HostAgent_StopVM_FullMethodName                 = "/k8labs.agent.v1.HostAgent/StopVM"
+	HostAgent_DeleteVM_FullMethodName               = "/k8labs.agent.v1.HostAgent/DeleteVM"
+	HostAgent_EnsureNetwork_FullMethodName          = "/k8labs.agent.v1.HostAgent/EnsureNetwork"
+	HostAgent_DeleteNetwork_FullMethodName          = "/k8labs.agent.v1.HostAgent/DeleteNetwork"
+	HostAgent_EnsurePort_FullMethodName             = "/k8labs.agent.v1.HostAgent/EnsurePort"
+	HostAgent_DeletePort_FullMethodName             = "/k8labs.agent.v1.HostAgent/DeletePort"
+	HostAgent_AllocateIP_FullMethodName             = "/k8labs.agent.v1.HostAgent/AllocateIP"
+	HostAgent_ReleaseIP_FullMethodName              = "/k8labs.agent.v1.HostAgent/ReleaseIP"
+	HostAgent_PublishPort_FullMethodName            = "/k8labs.agent.v1.HostAgent/PublishPort"
+	HostAgent_ReleasePort_FullMethodName            = "/k8labs.agent.v1.HostAgent/ReleasePort"
+	HostAgent_Diagnostics_FullMethodName            = "/k8labs.agent.v1.HostAgent/Diagnostics"
+	HostAgent_AcquireProbe_FullMethodName           = "/k8labs.agent.v1.HostAgent/AcquireProbe"
+	HostAgent_ReleaseProbe_FullMethodName           = "/k8labs.agent.v1.HostAgent/ReleaseProbe"
+	HostAgent_PrepareRootDisk_FullMethodName        = "/k8labs.agent.v1.HostAgent/PrepareRootDisk"
+	HostAgent_PrepareCIDATA_FullMethodName          = "/k8labs.agent.v1.HostAgent/PrepareCIDATA"
+	HostAgent_PrepareConfext_FullMethodName         = "/k8labs.agent.v1.HostAgent/PrepareConfext"
+	HostAgent_GetSnapshotFenceStatus_FullMethodName = "/k8labs.agent.v1.HostAgent/GetSnapshotFenceStatus"
+	HostAgent_AcquireSnapshotFence_FullMethodName   = "/k8labs.agent.v1.HostAgent/AcquireSnapshotFence"
+	HostAgent_GetSnapshotInventory_FullMethodName   = "/k8labs.agent.v1.HostAgent/GetSnapshotInventory"
+	HostAgent_ReleaseSnapshotFence_FullMethodName   = "/k8labs.agent.v1.HostAgent/ReleaseSnapshotFence"
 )
 
 // HostAgentClient is the client API for HostAgent service.
@@ -63,6 +67,10 @@ type HostAgentClient interface {
 	PrepareRootDisk(ctx context.Context, in *PrepareRootDiskRequest, opts ...grpc.CallOption) (*ArtifactResponse, error)
 	PrepareCIDATA(ctx context.Context, in *PrepareCIDATARequest, opts ...grpc.CallOption) (*ArtifactResponse, error)
 	PrepareConfext(ctx context.Context, in *PrepareConfextRequest, opts ...grpc.CallOption) (*ArtifactResponse, error)
+	GetSnapshotFenceStatus(ctx context.Context, in *HealthRequest, opts ...grpc.CallOption) (*SnapshotFenceStatus, error)
+	AcquireSnapshotFence(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error)
+	GetSnapshotInventory(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*SnapshotInventory, error)
+	ReleaseSnapshotFence(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error)
 }
 
 type hostAgentClient struct {
@@ -263,6 +271,46 @@ func (c *hostAgentClient) PrepareConfext(ctx context.Context, in *PrepareConfext
 	return out, nil
 }
 
+func (c *hostAgentClient) GetSnapshotFenceStatus(ctx context.Context, in *HealthRequest, opts ...grpc.CallOption) (*SnapshotFenceStatus, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SnapshotFenceStatus)
+	err := c.cc.Invoke(ctx, HostAgent_GetSnapshotFenceStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hostAgentClient) AcquireSnapshotFence(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, HostAgent_AcquireSnapshotFence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hostAgentClient) GetSnapshotInventory(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*SnapshotInventory, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SnapshotInventory)
+	err := c.cc.Invoke(ctx, HostAgent_GetSnapshotInventory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hostAgentClient) ReleaseSnapshotFence(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, HostAgent_ReleaseSnapshotFence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HostAgentServer is the server API for HostAgent service.
 // All implementations must embed UnimplementedHostAgentServer
 // for forward compatibility.
@@ -286,6 +334,10 @@ type HostAgentServer interface {
 	PrepareRootDisk(context.Context, *PrepareRootDiskRequest) (*ArtifactResponse, error)
 	PrepareCIDATA(context.Context, *PrepareCIDATARequest) (*ArtifactResponse, error)
 	PrepareConfext(context.Context, *PrepareConfextRequest) (*ArtifactResponse, error)
+	GetSnapshotFenceStatus(context.Context, *HealthRequest) (*SnapshotFenceStatus, error)
+	AcquireSnapshotFence(context.Context, *SnapshotFenceRequest) (*Empty, error)
+	GetSnapshotInventory(context.Context, *SnapshotFenceRequest) (*SnapshotInventory, error)
+	ReleaseSnapshotFence(context.Context, *SnapshotFenceRequest) (*Empty, error)
 	mustEmbedUnimplementedHostAgentServer()
 }
 
@@ -352,6 +404,18 @@ func (UnimplementedHostAgentServer) PrepareCIDATA(context.Context, *PrepareCIDAT
 }
 func (UnimplementedHostAgentServer) PrepareConfext(context.Context, *PrepareConfextRequest) (*ArtifactResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PrepareConfext not implemented")
+}
+func (UnimplementedHostAgentServer) GetSnapshotFenceStatus(context.Context, *HealthRequest) (*SnapshotFenceStatus, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSnapshotFenceStatus not implemented")
+}
+func (UnimplementedHostAgentServer) AcquireSnapshotFence(context.Context, *SnapshotFenceRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method AcquireSnapshotFence not implemented")
+}
+func (UnimplementedHostAgentServer) GetSnapshotInventory(context.Context, *SnapshotFenceRequest) (*SnapshotInventory, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSnapshotInventory not implemented")
+}
+func (UnimplementedHostAgentServer) ReleaseSnapshotFence(context.Context, *SnapshotFenceRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReleaseSnapshotFence not implemented")
 }
 func (UnimplementedHostAgentServer) mustEmbedUnimplementedHostAgentServer() {}
 func (UnimplementedHostAgentServer) testEmbeddedByValue()                   {}
@@ -716,6 +780,78 @@ func _HostAgent_PrepareConfext_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HostAgent_GetSnapshotFenceStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HealthRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HostAgentServer).GetSnapshotFenceStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HostAgent_GetSnapshotFenceStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HostAgentServer).GetSnapshotFenceStatus(ctx, req.(*HealthRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HostAgent_AcquireSnapshotFence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SnapshotFenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HostAgentServer).AcquireSnapshotFence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HostAgent_AcquireSnapshotFence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HostAgentServer).AcquireSnapshotFence(ctx, req.(*SnapshotFenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HostAgent_GetSnapshotInventory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SnapshotFenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HostAgentServer).GetSnapshotInventory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HostAgent_GetSnapshotInventory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HostAgentServer).GetSnapshotInventory(ctx, req.(*SnapshotFenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HostAgent_ReleaseSnapshotFence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SnapshotFenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HostAgentServer).ReleaseSnapshotFence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HostAgent_ReleaseSnapshotFence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HostAgentServer).ReleaseSnapshotFence(ctx, req.(*SnapshotFenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // HostAgent_ServiceDesc is the grpc.ServiceDesc for HostAgent service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -798,6 +934,22 @@ var HostAgent_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PrepareConfext",
 			Handler:    _HostAgent_PrepareConfext_Handler,
+		},
+		{
+			MethodName: "GetSnapshotFenceStatus",
+			Handler:    _HostAgent_GetSnapshotFenceStatus_Handler,
+		},
+		{
+			MethodName: "AcquireSnapshotFence",
+			Handler:    _HostAgent_AcquireSnapshotFence_Handler,
+		},
+		{
+			MethodName: "GetSnapshotInventory",
+			Handler:    _HostAgent_GetSnapshotInventory_Handler,
+		},
+		{
+			MethodName: "ReleaseSnapshotFence",
+			Handler:    _HostAgent_ReleaseSnapshotFence_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

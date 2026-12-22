@@ -15,6 +15,7 @@ type Server struct {
 	agentv1.UnimplementedHostAgentServer
 	Capabilities hostagent.Capabilities
 	Host         hostagent.HostAgent
+	Snapshot     SnapshotService
 }
 
 func (s *Server) PrepareRootDisk(

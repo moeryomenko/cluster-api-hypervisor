@@ -203,6 +203,38 @@ message ArtifactResponse {
   repeated string sha256 = 2;
 }
 
+message SnapshotFenceRequest {
+  uint32 protocol_major = 1;
+  string installation_id = 2;
+  string node_id = 3;
+  uint64 generation = 4;
+  string token = 5;
+}
+
+enum SnapshotFencePhase {
+  SNAPSHOT_FENCE_PHASE_UNSPECIFIED = 0;
+  SNAPSHOT_FENCE_PHASE_ACQUIRING = 1;
+  SNAPSHOT_FENCE_PHASE_HELD = 2;
+  SNAPSHOT_FENCE_PHASE_RELEASING = 3;
+  SNAPSHOT_FENCE_PHASE_RELEASED = 4;
+}
+
+message SnapshotFenceStatus {
+  uint64 generation = 1;
+  SnapshotFencePhase phase = 2;
+}
+
+message SnapshotDisk {
+  Owner owner = 1;
+  string path = 2;
+  bool root = 3;
+  bool attached = 4;
+}
+
+message SnapshotInventory {
+  repeated SnapshotDisk disks = 1;
+}
+
 message Empty {}
 
 service HostAgent {
@@ -225,4 +257,8 @@ service HostAgent {
   rpc PrepareRootDisk(PrepareRootDiskRequest) returns (ArtifactResponse);
   rpc PrepareCIDATA(PrepareCIDATARequest) returns (ArtifactResponse);
   rpc PrepareConfext(PrepareConfextRequest) returns (ArtifactResponse);
+  rpc GetSnapshotFenceStatus(HealthRequest) returns (SnapshotFenceStatus);
+  rpc AcquireSnapshotFence(SnapshotFenceRequest) returns (Empty);
+  rpc GetSnapshotInventory(SnapshotFenceRequest) returns (SnapshotInventory);
+  rpc ReleaseSnapshotFence(SnapshotFenceRequest) returns (Empty);
 }
