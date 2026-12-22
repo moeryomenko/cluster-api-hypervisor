@@ -162,3 +162,64 @@ func TestFenceResumesAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestResumeVMsRecoversWithWritersExcluded(t *testing.T) {
+	backend := new(fakeBackend)
+	path := filepath.Join(t.TempDir(), "fence")
+	first := openFence(t, path, backend)
+	req := request(1)
+
+	if err := first.Acquire(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+
+	interrupted := errors.New("agent interrupted during boot")
+	if err := first.Resume(t.Context(), req, func(context.Context, Request, []Unit) error {
+		return interrupted
+	}); !errors.Is(err, interrupted) {
+		t.Fatalf("resume interruption: %v", err)
+	}
+
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	restarted := openFence(t, path, backend)
+	defer func() { _ = restarted.Close() }()
+
+	if release, err := restarted.EnterWriter(t.Context()); !errors.Is(err, ErrBusy) {
+		if release != nil {
+			release()
+		}
+
+		t.Fatalf("writer admitted during reboot recovery: %v", err)
+	}
+
+	calls := 0
+	boot := func(_ context.Context, recovered Request, units []Unit) error {
+		calls++
+
+		if recovered != req || len(units) != 1 || units[0].OwnerUID != "owner" {
+			t.Fatalf("recovered scope or units differ: %+v", units)
+		}
+
+		return nil
+	}
+
+	for range 2 {
+		if err := restarted.Resume(t.Context(), req, boot); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if calls != 1 {
+		t.Fatalf("boot called %d times", calls)
+	}
+
+	release, err := restarted.EnterWriter(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	release()
+}

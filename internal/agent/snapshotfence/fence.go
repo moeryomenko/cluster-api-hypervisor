@@ -38,6 +38,7 @@ const (
 	Held      Phase = "held"
 	Releasing Phase = "releasing"
 	Released  Phase = "released"
+	Resuming  Phase = "resuming"
 )
 
 type Unit struct {
@@ -58,6 +59,7 @@ type state struct {
 	Request Request
 	Units   []Unit
 	Phase   Phase
+	Resumed bool
 }
 
 type Status struct {
@@ -178,6 +180,10 @@ func (f *Fence) Release(ctx context.Context, req Request) error {
 		return nil
 	}
 
+	if f.current.Phase == Resuming {
+		return ErrBusy
+	}
+
 	if f.current.Phase != Releasing {
 		// Commit the release before changing any systemd guards. A client
 		// must finish capture before asking to release the held state.
@@ -194,6 +200,58 @@ func (f *Fence) Release(ctx context.Context, req Request) error {
 	}
 
 	return f.save(state{Request: req, Phase: Released})
+}
+
+// Resume reopens the start guards of the exact fenced set and boots those
+// guests while ordinary writers remain excluded. Release never boots guests.
+func (f *Fence) Resume(
+	ctx context.Context,
+	req Request,
+	boot func(context.Context, Request, []Unit) error,
+) error {
+	if boot == nil {
+		return ErrInvalid
+	}
+
+	if err := f.lockRequest(ctx, req); err != nil {
+		return err
+	}
+
+	defer f.gate.Release(slots)
+
+	if f.current.Request != req {
+		return ErrStale
+	}
+
+	switch f.current.Phase {
+	case Released:
+		if f.current.Resumed {
+			return nil
+		}
+
+		return ErrStale
+	case Held, Acquiring:
+		next := f.current
+		next.Phase = Resuming
+
+		if err := f.save(next); err != nil {
+			return err
+		}
+	case Resuming:
+		// Replay using the original fenced units and token.
+	default:
+		return ErrBusy
+	}
+
+	if err := f.backend.Release(ctx, req, f.current.Units); err != nil {
+		return err
+	}
+
+	if err := boot(ctx, req, f.current.Units); err != nil {
+		return err
+	}
+
+	return f.save(state{Request: req, Phase: Released, Resumed: true})
 }
 
 func (f *Fence) lockRequest(ctx context.Context, req Request) error {

@@ -90,13 +90,17 @@ func readState(path, agentID string) (state, error) {
 	}
 
 	switch current.Phase {
-	case Acquiring, Held, Releasing, Released:
+	case Acquiring, Held, Releasing, Released, Resuming:
 	default:
 		return state{}, errors.New("invalid snapshot fence phase")
 	}
 
 	if current.AgentID != agentID || !current.Request.valid() {
 		return state{}, errors.New("invalid snapshot fence journal identity")
+	}
+
+	if current.Resumed && current.Phase != Released {
+		return state{}, errors.New("invalid snapshot resume journal")
 	}
 
 	return current, nil
