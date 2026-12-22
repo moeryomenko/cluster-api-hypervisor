@@ -85,4 +85,15 @@ CREATE TABLE IF NOT EXISTS disk_coverage (
  PRIMARY KEY(installation_id, owner_uid)
 );
 
+CREATE TABLE IF NOT EXISTS vm_desired (
+ installation_id TEXT NOT NULL, owner_uid TEXT NOT NULL, node_id TEXT NOT NULL,
+ generation INTEGER NOT NULL, desired TEXT NOT NULL,
+ PRIMARY KEY (installation_id, owner_uid),
+ FOREIGN KEY (installation_id, owner_uid) REFERENCES vms (installation_id, owner_uid) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS snapshot_disk_import (
+ id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL
+);
+
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (?);

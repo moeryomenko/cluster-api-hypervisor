@@ -11,7 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 4
+const schemaVersion = 5
 
 var (
 	ErrIdempotencyConflict = errors.New("inventory idempotency conflict")
