@@ -11,7 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 3
+const schemaVersion = 4
 
 var (
 	ErrIdempotencyConflict = errors.New("inventory idempotency conflict")
@@ -350,4 +350,32 @@ func (s *Store) GetVM(installationID, ownerUID string) (VM, error) {
 	}
 
 	return vm, nil
+}
+
+// ListVMs returns every VM recorded in this store, including foreign scopes.
+func (s *Store) ListVMs() ([]VM, error) {
+	rows, err := s.db.Query(
+		`SELECT installation_id, owner_uid, node_id, unit, generation, pid, disk, api_socket, vhost_socket, network, port, mac, ip FROM vms ORDER BY installation_id, owner_uid`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list VM inventory: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var vms []VM
+
+	for rows.Next() {
+		var vm VM
+		if err := rows.Scan(&vm.InstallationID, &vm.OwnerUID, &vm.NodeID, &vm.Unit, &vm.Generation, &vm.PID, &vm.Disk, &vm.APISocket, &vm.VhostSocket, &vm.Network, &vm.Port, &vm.MAC, &vm.IP); err != nil {
+			return nil, fmt.Errorf("scan VM inventory: %w", err)
+		}
+
+		vms = append(vms, vm)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate VM inventory: %w", err)
+	}
+
+	return vms, nil
 }

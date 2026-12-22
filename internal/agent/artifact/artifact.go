@@ -169,14 +169,11 @@ func (b Builder) PrepareCIDATA(ctx context.Context, name string, parts map[strin
 		return CIDATA{}, fmt.Errorf("create artifact root: %w", err)
 	}
 
-	staging := filepath.Join(b.Root, name+"-cidata-parts")
-	if !within(b.Root, staging) {
-		return CIDATA{}, fmt.Errorf("CIDATA staging escaped artifact root")
-	}
-
-	if err := os.MkdirAll(staging, 0o750); err != nil {
+	staging, err := os.MkdirTemp("", "caph-cidata-")
+	if err != nil {
 		return CIDATA{}, fmt.Errorf("create CIDATA staging: %w", err)
 	}
+	defer func() { _ = os.RemoveAll(staging) }()
 
 	keys := make([]string, 0, len(parts))
 	for key := range parts {

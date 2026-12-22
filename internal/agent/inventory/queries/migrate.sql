@@ -75,3 +75,14 @@ CREATE TABLE IF NOT EXISTS published_ports (
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (1);
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (2);
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (3);
+
+CREATE TABLE IF NOT EXISTS disks (
+ installation_id TEXT NOT NULL, node_id TEXT NOT NULL, owner_uid TEXT NOT NULL,
+ path TEXT PRIMARY KEY, kind TEXT NOT NULL, attached INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS disk_coverage (
+ installation_id TEXT NOT NULL, owner_uid TEXT NOT NULL, node_id TEXT NOT NULL,
+ PRIMARY KEY(installation_id, owner_uid)
+);
+
+INSERT OR IGNORE INTO schema_migrations(version) VALUES (?);

@@ -108,6 +108,11 @@ func (e *Executor) EnsureVM(
 		return hostagent.VMObserved{}, hostagent.ErrInvalidRequest
 	}
 
+	paths := append([]string{desired.Disk}, desired.AdditionalDisks...)
+	if err := e.checkDiskAccess(mutation.Owner, paths); err != nil {
+		return hostagent.VMObserved{}, err
+	}
+
 	operation, err := e.begin(mutation, "EnsureVM")
 	if err != nil {
 		return hostagent.VMObserved{}, err
@@ -155,8 +160,6 @@ func (e *Executor) EnsureVM(
 	}
 
 	checksums := append([]string{desired.DiskSHA256}, desired.AdditionalDiskSHA256s...)
-
-	paths := append([]string{desired.Disk}, desired.AdditionalDisks...)
 
 	create := func() error {
 		return api.Create(ctx, ch.VmConfig{
@@ -261,6 +264,12 @@ func (e *Executor) EnsureVM(
 	default:
 		err := fmt.Errorf("unexpected Cloud Hypervisor VM state %q", state)
 		return hostagent.VMObserved{}, err
+	}
+
+	if notCreated {
+		if err := e.Store.RecordAttachments(mutation.Owner.InstallationID, mutation.Owner.UID, mutation.Owner.NodeID, paths); err != nil {
+			return hostagent.VMObserved{}, err
+		}
 	}
 
 	vm := inventory.VM{
@@ -504,6 +513,30 @@ func (e *Executor) DeleteVM(ctx context.Context, mutation hostagent.Mutation) er
 			for _, entry := range entries {
 				if strings.HasPrefix(entry.Name(), prefix) {
 					removeOwnedArtifact(filepath.Join(filepath.Dir(vm.Disk), entry.Name()))
+				}
+			}
+		}
+	}
+
+	if err := e.Store.DetachDisks(mutation.Owner.InstallationID, mutation.Owner.UID, mutation.Owner.NodeID); err != nil {
+		return err
+	}
+
+	if !mutation.RetainDisk {
+		disks, err := e.Store.ListDisks()
+		if err != nil {
+			return err
+		}
+
+		for _, disk := range disks {
+			if disk.InstallationID == mutation.Owner.InstallationID && disk.OwnerUID == mutation.Owner.UID &&
+				disk.NodeID == mutation.Owner.NodeID {
+				if _, err := os.Lstat(disk.Path); errors.Is(err, os.ErrNotExist) {
+					if err := e.Store.DeleteDisk(disk); err != nil {
+						return err
+					}
+				} else if err != nil {
+					return err
 				}
 			}
 		}
@@ -969,6 +1002,10 @@ func (e *Executor) PrepareRootDisk(
 		return result, nil
 	}
 
+	if err := e.reservePreparedDisk(mutation.Owner, request.Name+"-root.qcow2", "root"); err != nil {
+		return hostagent.ArtifactResult{}, err
+	}
+
 	path, err := e.Artifacts.PrepareRootDisk(ctx, request.Name, request.SourceImage)
 	if err != nil {
 		return hostagent.ArtifactResult{}, err
@@ -1056,6 +1093,10 @@ func (e *Executor) PrepareCIDATA(
 		return result, nil
 	}
 
+	if err := e.reservePreparedDisk(mutation.Owner, name+"-cidata.img", "additional"); err != nil {
+		return hostagent.ArtifactResult{}, err
+	}
+
 	result, err := e.Artifacts.PrepareCIDATA(ctx, name, parts)
 	if err != nil {
 		return hostagent.ArtifactResult{}, err
@@ -1104,7 +1145,20 @@ func (e *Executor) PrepareConfext(
 		tree[file.Name] = file.Content
 	}
 
-	staging := filepath.Join(e.Artifacts.Root, name+"-confext")
+	if filepath.Base(name) != name || name == "." || name == ".." {
+		return hostagent.ArtifactResult{}, hostagent.ErrInvalidRequest
+	}
+
+	if err := e.reserveConfextDisks(mutation.Owner, name, tree); err != nil {
+		return hostagent.ArtifactResult{}, err
+	}
+
+	staging, err := os.MkdirTemp("", "caph-confext-")
+	if err != nil {
+		return hostagent.ArtifactResult{}, err
+	}
+	defer func() { _ = os.RemoveAll(staging) }()
+
 	output := filepath.Join(e.Artifacts.Root, name+"-data")
 
 	packager := confext.NewPackager()
