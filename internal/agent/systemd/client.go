@@ -221,6 +221,14 @@ func (c *DBusClient) ListUnits(ctx context.Context) ([]Unit, error) {
 
 	units := make([]Unit, 0, len(values))
 	for _, value := range values {
+		// After a unit file is removed, systemd may retain a reference to
+		// the dead unit until garbage collection. It has no runnable
+		// fragment, process, or queued job.
+		if value.LoadState == "not-found" && value.ActiveState == "inactive" &&
+			value.SubState == "dead" && value.JobID == 0 {
+			continue
+		}
+
 		units = append(units, Unit{Name: value.Name, Path: value.Path})
 	}
 
