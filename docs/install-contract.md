@@ -154,11 +154,22 @@ to the Agent and must survive container replacement.
 3. Call `GetSnapshotInventory` with the same request to obtain the fenced
    root, additional and detached disk paths. Paths are absolute in the
    Agent's mount namespace. Keep the fence held while copying these files.
-4. Finish or abandon the copy before calling `ReleaseSnapshotFence` with
-   the same request. The Agent commits the end of capture before changing
-   any start guards. Retry an interrupted release to restore write
-   admission. To start stopped guests, the controller must issue a new
-   VM operation.
+4. Finish or abandon the copy before calling `ResumeSnapshotVMs` with
+   the same request. The Agent uses the persisted VM desired state and an
+   operation key derived from the fence token. It verifies all recorded VMs
+   are running before admitting other writers. Replay an interrupted resume
+   with the same request. Use `ReleaseSnapshotFence` to clear the fence
+   while leaving the VMs stopped.
+
+On a fresh recovery station, acquire a fence before placing restored files
+at their original paths in the Agent artifact mount. Call
+`AdoptSnapshotDisks` under that fence with the full disk list, exact owner
+UIDs, one root per owner, and each file's SHA-256. The Agent verifies paths,
+contents, and the complete untracked file set before reserving inventory
+in one transaction. Retry an interrupted import with the same set. Release
+the fence with `ReleaseSnapshotFence` so the restored controller can boot
+the adopted disks. Resume requires VMs provisioned by an Agent that recorded
+their desired state.
 
 After an ambiguous result, retry with the exact persisted request. The
 Agent keeps the fence across restart without a time-based release. Legacy

@@ -147,7 +147,9 @@ func main() {
 	agentv1.RegisterHostAgentServer(server, &agentgrpc.Server{
 		Host:         host,
 		Capabilities: hostagent.Capabilities{NodeID: nodeID},
-		Snapshot:     agentgrpc.SnapshotService{Fence: fence, Inventory: host.DiskInventory},
+		Snapshot: agentgrpc.SnapshotService{
+			Fence: fence, Inventory: host.DiskInventory, Adopt: host.AdoptSnapshotDisks, Resume: host.ResumeSnapshotVMs,
+		},
 	})
 
 	if err := server.Serve(listener); err != nil {

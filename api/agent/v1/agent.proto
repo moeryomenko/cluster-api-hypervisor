@@ -217,6 +217,7 @@ enum SnapshotFencePhase {
   SNAPSHOT_FENCE_PHASE_HELD = 2;
   SNAPSHOT_FENCE_PHASE_RELEASING = 3;
   SNAPSHOT_FENCE_PHASE_RELEASED = 4;
+  SNAPSHOT_FENCE_PHASE_RESUMING = 5;
 }
 
 message SnapshotFenceStatus {
@@ -233,6 +234,18 @@ message SnapshotDisk {
 
 message SnapshotInventory {
   repeated SnapshotDisk disks = 1;
+}
+
+message SnapshotDiskImport {
+  string owner_uid = 1;
+  string path = 2;
+  string sha256 = 3;
+  bool root = 4;
+}
+
+message AdoptSnapshotDisksRequest {
+  SnapshotFenceRequest fence = 1;
+  repeated SnapshotDiskImport disks = 2;
 }
 
 message Empty {}
@@ -261,4 +274,6 @@ service HostAgent {
   rpc AcquireSnapshotFence(SnapshotFenceRequest) returns (Empty);
   rpc GetSnapshotInventory(SnapshotFenceRequest) returns (SnapshotInventory);
   rpc ReleaseSnapshotFence(SnapshotFenceRequest) returns (Empty);
+  rpc AdoptSnapshotDisks(AdoptSnapshotDisksRequest) returns (Empty);
+  rpc ResumeSnapshotVMs(SnapshotFenceRequest) returns (Empty);
 }

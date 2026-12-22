@@ -289,6 +289,10 @@ func (e *Executor) EnsureVM(
 		return hostagent.VMObserved{}, err
 	}
 
+	if err := e.Store.SaveVMDesired(mutation.Owner.InstallationID, mutation.Owner.UID, mutation.Owner.NodeID, mutation.Generation, desired); err != nil {
+		return hostagent.VMObserved{}, err
+	}
+
 	observed := hostagent.VMObserved{
 		UID:         desired.UID,
 		Unit:        unitName,

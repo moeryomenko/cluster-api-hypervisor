@@ -42,6 +42,8 @@ const (
 	HostAgent_AcquireSnapshotFence_FullMethodName   = "/k8labs.agent.v1.HostAgent/AcquireSnapshotFence"
 	HostAgent_GetSnapshotInventory_FullMethodName   = "/k8labs.agent.v1.HostAgent/GetSnapshotInventory"
 	HostAgent_ReleaseSnapshotFence_FullMethodName   = "/k8labs.agent.v1.HostAgent/ReleaseSnapshotFence"
+	HostAgent_AdoptSnapshotDisks_FullMethodName     = "/k8labs.agent.v1.HostAgent/AdoptSnapshotDisks"
+	HostAgent_ResumeSnapshotVMs_FullMethodName      = "/k8labs.agent.v1.HostAgent/ResumeSnapshotVMs"
 )
 
 // HostAgentClient is the client API for HostAgent service.
@@ -71,6 +73,8 @@ type HostAgentClient interface {
 	AcquireSnapshotFence(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error)
 	GetSnapshotInventory(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*SnapshotInventory, error)
 	ReleaseSnapshotFence(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error)
+	AdoptSnapshotDisks(ctx context.Context, in *AdoptSnapshotDisksRequest, opts ...grpc.CallOption) (*Empty, error)
+	ResumeSnapshotVMs(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error)
 }
 
 type hostAgentClient struct {
@@ -311,6 +315,26 @@ func (c *hostAgentClient) ReleaseSnapshotFence(ctx context.Context, in *Snapshot
 	return out, nil
 }
 
+func (c *hostAgentClient) AdoptSnapshotDisks(ctx context.Context, in *AdoptSnapshotDisksRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, HostAgent_AdoptSnapshotDisks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hostAgentClient) ResumeSnapshotVMs(ctx context.Context, in *SnapshotFenceRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, HostAgent_ResumeSnapshotVMs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HostAgentServer is the server API for HostAgent service.
 // All implementations must embed UnimplementedHostAgentServer
 // for forward compatibility.
@@ -338,6 +362,8 @@ type HostAgentServer interface {
 	AcquireSnapshotFence(context.Context, *SnapshotFenceRequest) (*Empty, error)
 	GetSnapshotInventory(context.Context, *SnapshotFenceRequest) (*SnapshotInventory, error)
 	ReleaseSnapshotFence(context.Context, *SnapshotFenceRequest) (*Empty, error)
+	AdoptSnapshotDisks(context.Context, *AdoptSnapshotDisksRequest) (*Empty, error)
+	ResumeSnapshotVMs(context.Context, *SnapshotFenceRequest) (*Empty, error)
 	mustEmbedUnimplementedHostAgentServer()
 }
 
@@ -416,6 +442,12 @@ func (UnimplementedHostAgentServer) GetSnapshotInventory(context.Context, *Snaps
 }
 func (UnimplementedHostAgentServer) ReleaseSnapshotFence(context.Context, *SnapshotFenceRequest) (*Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReleaseSnapshotFence not implemented")
+}
+func (UnimplementedHostAgentServer) AdoptSnapshotDisks(context.Context, *AdoptSnapshotDisksRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method AdoptSnapshotDisks not implemented")
+}
+func (UnimplementedHostAgentServer) ResumeSnapshotVMs(context.Context, *SnapshotFenceRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResumeSnapshotVMs not implemented")
 }
 func (UnimplementedHostAgentServer) mustEmbedUnimplementedHostAgentServer() {}
 func (UnimplementedHostAgentServer) testEmbeddedByValue()                   {}
@@ -852,6 +884,42 @@ func _HostAgent_ReleaseSnapshotFence_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HostAgent_AdoptSnapshotDisks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdoptSnapshotDisksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HostAgentServer).AdoptSnapshotDisks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HostAgent_AdoptSnapshotDisks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HostAgentServer).AdoptSnapshotDisks(ctx, req.(*AdoptSnapshotDisksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HostAgent_ResumeSnapshotVMs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SnapshotFenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HostAgentServer).ResumeSnapshotVMs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HostAgent_ResumeSnapshotVMs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HostAgentServer).ResumeSnapshotVMs(ctx, req.(*SnapshotFenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // HostAgent_ServiceDesc is the grpc.ServiceDesc for HostAgent service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -950,6 +1018,14 @@ var HostAgent_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReleaseSnapshotFence",
 			Handler:    _HostAgent_ReleaseSnapshotFence_Handler,
+		},
+		{
+			MethodName: "AdoptSnapshotDisks",
+			Handler:    _HostAgent_AdoptSnapshotDisks_Handler,
+		},
+		{
+			MethodName: "ResumeSnapshotVMs",
+			Handler:    _HostAgent_ResumeSnapshotVMs_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

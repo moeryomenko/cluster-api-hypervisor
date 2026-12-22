@@ -20,6 +20,8 @@ const snapshotTimeout = 2 * time.Minute
 type SnapshotService struct {
 	Fence     *snapshotfence.Fence
 	Inventory func(context.Context, string, string) (inventory.DiskInventory, error)
+	Adopt     func(context.Context, string, string, []inventory.SnapshotDiskImport) error
+	Resume    func(context.Context, snapshotfence.Request, []snapshotfence.Unit) error
 }
 
 // SnapshotWriterInterceptor defaults to writer admission, including methods
@@ -30,7 +32,8 @@ func SnapshotWriterInterceptor(fence *snapshotfence.Fence) grpc.UnaryServerInter
 		case agentv1.HostAgent_Health_FullMethodName, agentv1.HostAgent_GetVM_FullMethodName,
 			agentv1.HostAgent_Diagnostics_FullMethodName, agentv1.HostAgent_GetSnapshotFenceStatus_FullMethodName,
 			agentv1.HostAgent_AcquireSnapshotFence_FullMethodName, agentv1.HostAgent_GetSnapshotInventory_FullMethodName,
-			agentv1.HostAgent_ReleaseSnapshotFence_FullMethodName:
+			agentv1.HostAgent_ReleaseSnapshotFence_FullMethodName, agentv1.HostAgent_AdoptSnapshotDisks_FullMethodName,
+			agentv1.HostAgent_ResumeSnapshotVMs_FullMethodName:
 			return handler(ctx, req)
 		}
 
@@ -134,6 +137,63 @@ func (s *Server) ReleaseSnapshotFence(
 	return &agentv1.Empty{}, nil
 }
 
+func (s *Server) AdoptSnapshotDisks(
+	ctx context.Context,
+	in *agentv1.AdoptSnapshotDisksRequest,
+) (*agentv1.Empty, error) {
+	fence := in.GetFence()
+	if err := s.snapshotReady(fence.GetProtocolMajor()); err != nil {
+		return nil, err
+	}
+
+	if s.Snapshot.Adopt == nil {
+		return nil, status.Error(codes.Unavailable, "snapshot disk import is not configured")
+	}
+
+	request := snapshotRequest(fence)
+
+	disks := make([]inventory.SnapshotDiskImport, 0, len(in.GetDisks()))
+	for _, disk := range in.GetDisks() {
+		disks = append(disks, inventory.SnapshotDiskImport{
+			OwnerUID: disk.GetOwnerUid(), Path: disk.GetPath(), SHA256: disk.GetSha256(), Root: disk.GetRoot(),
+		})
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+	defer cancel()
+
+	err := s.Snapshot.Fence.WithHeld(ctx, request, func(ctx context.Context) error {
+		return s.Snapshot.Adopt(ctx, request.InstallationID, request.NodeID, disks)
+	})
+	if err != nil {
+		return nil, snapshotRPCError(err)
+	}
+
+	return &agentv1.Empty{}, nil
+}
+
+func (s *Server) ResumeSnapshotVMs(
+	ctx context.Context,
+	in *agentv1.SnapshotFenceRequest,
+) (*agentv1.Empty, error) {
+	if err := s.snapshotReady(in.GetProtocolMajor()); err != nil {
+		return nil, err
+	}
+
+	if s.Snapshot.Resume == nil {
+		return nil, status.Error(codes.Unavailable, "snapshot resume is not configured")
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
+	defer cancel()
+
+	if err := s.Snapshot.Fence.Resume(ctx, snapshotRequest(in), s.Snapshot.Resume); err != nil {
+		return nil, snapshotRPCError(err)
+	}
+
+	return &agentv1.Empty{}, nil
+}
+
 func (s *Server) snapshotReady(protocol uint32) error {
 	if protocol != hostagent.ProtocolMajor {
 		return status.Error(codes.FailedPrecondition, hostagent.ErrProtocol.Error())
@@ -163,6 +223,8 @@ func snapshotPhase(phase snapshotfence.Phase) agentv1.SnapshotFencePhase {
 		return agentv1.SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_RELEASING
 	case snapshotfence.Released:
 		return agentv1.SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_RELEASED
+	case snapshotfence.Resuming:
+		return agentv1.SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_RESUMING
 	default:
 		return agentv1.SnapshotFencePhase_SNAPSHOT_FENCE_PHASE_UNSPECIFIED
 	}
