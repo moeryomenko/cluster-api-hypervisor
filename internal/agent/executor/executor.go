@@ -491,6 +491,10 @@ func (e *Executor) DeleteVM(ctx context.Context, mutation hostagent.Mutation) er
 		return hostagent.ErrUnauthorized
 	}
 
+	if err := e.retireVMUnit(ctx, vm); err != nil {
+		return err
+	}
+
 	if e.Network != nil {
 		if err := e.DeletePort(ctx, mutation); err != nil {
 			return err
